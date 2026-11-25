@@ -31,7 +31,28 @@ namespace ZombieGame.Core.Rendering
         [Min(0f)]
         private float _deadzoneRadius = 0.5f;
 
+        [Tooltip("Keep the view inside the ground below. Off lets the camera go anywhere.")]
+        [SerializeField]
+        private bool _bounded;
+
+        [Tooltip("The ground the view has to stay inside, in world units.")]
+        [SerializeField]
+        private Rect _ground;
+
         private GameClock? _clock;
+        private Camera? _camera;
+
+        /// <summary>The ground the view is held inside. Empty while the camera is unbounded.</summary>
+        public Rect Ground => _bounded ? _ground : Rect.zero;
+
+        /// <summary>Gives the camera a ground to stay inside, or takes the limit away.</summary>
+        public void KeepInside(Rect ground, bool bounded = true)
+        {
+            _ground = ground;
+            _bounded = bounded;
+        }
+
+        private void Awake() => _camera = GetComponent<Camera>();
 
         /// <summary>What the camera is watching. Null parks it where it stands.</summary>
         public Transform? Target
@@ -68,9 +89,31 @@ namespace ZombieGame.Core.Rendering
                 new CameraFollowSettings(_sharpness, _deadzoneRadius),
                 Time.deltaTime);
 
+            next = Held(next);
+
             // The z stays put: in a 2D scene it is the camera's distance from the world, not
             // something the follow has any business changing.
             transform.position = new Vector3(next.x, next.y, position.z);
+        }
+
+        /// <summary>
+        /// Puts a wanted position back inside the ground, if there is one.
+        /// </summary>
+        /// <remarks>
+        /// The half-view is read from the camera every time rather than cached: the Pixel
+        /// Perfect Camera rewrites the orthographic size whenever the window changes, and a
+        /// limit worked out from last resolution's view shows the void at this one's.
+        /// </remarks>
+        private Vector2 Held(Vector2 wanted)
+        {
+            if (!_bounded || _camera == null)
+            {
+                return wanted;
+            }
+
+            float half = _camera.orthographicSize;
+            return CameraFollowMath.Inside(
+                wanted, _ground, new Vector2(half * _camera.aspect, half));
         }
 
         /// <summary>Puts the camera on its target immediately, with no easing.</summary>
@@ -82,8 +125,14 @@ namespace ZombieGame.Core.Rendering
                 return;
             }
 
+            if (_camera == null)
+            {
+                _camera = GetComponent<Camera>();
+            }
+
             Vector3 position = transform.position;
-            transform.position = new Vector3(_target.position.x, _target.position.y, position.z);
+            Vector2 on = Held(new Vector2(_target.position.x, _target.position.y));
+            transform.position = new Vector3(on.x, on.y, position.z);
         }
     }
 }

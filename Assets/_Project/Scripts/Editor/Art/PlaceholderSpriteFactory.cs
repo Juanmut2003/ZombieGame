@@ -44,6 +44,21 @@ namespace ZombieGame.Editor.Art
 
         /// <summary>The hole in the middle of that ring, where the building itself shows.</summary>
         WheelHub,
+
+        /// <summary>
+        /// An empty tick box for a line of the task card: a square outline, hollow, drawn white
+        /// so the row can tint it with whatever colour the paper is written in.
+        /// </summary>
+        TickBox,
+
+        /// <summary>The same box with a tick in it.</summary>
+        TickBoxTicked,
+
+        /// <summary>
+        /// Two pixels of a dotted rule — half of them solid, half of them nothing — so a row
+        /// tiled with it reads as the dotted line between two lines of a paper list.
+        /// </summary>
+        DottedRule,
     }
 
     /// <summary>What one placeholder sprite should look like.</summary>
@@ -144,6 +159,15 @@ namespace ZombieGame.Editor.Art
                     break;
                 case PlaceholderShape.WheelHub:
                     DrawWheelHub(pixels, spec);
+                    break;
+                case PlaceholderShape.TickBox:
+                    DrawTickBox(pixels, spec, ticked: false);
+                    break;
+                case PlaceholderShape.TickBoxTicked:
+                    DrawTickBox(pixels, spec, ticked: true);
+                    break;
+                case PlaceholderShape.DottedRule:
+                    DrawDottedRule(pixels, spec);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(
@@ -450,6 +474,72 @@ namespace ZombieGame.Editor.Art
                     Set(pixels, spec, x, y, colour);
                 }
             }
+        }
+
+        /// <summary>
+        /// A tick box, hollow or ticked.
+        /// </summary>
+        /// <remarks>
+        /// Drawn rather than written. The HUD is set in a pixel face whose symbol coverage is
+        /// the font pack's business, and a tick that comes out as a hollow rectangle on somebody
+        /// else's machine is worse than no tick at all. Both states are the same square so the
+        /// text beside them does not shift when a line is ticked off.
+        /// </remarks>
+        private static void DrawTickBox(
+            Color32[] pixels, PlaceholderSpriteSpec spec, bool ticked)
+        {
+            int border = Math.Max(1, spec.Width / 8);
+
+            for (int y = 0; y < spec.Height; y++)
+            {
+                for (int x = 0; x < spec.Width; x++)
+                {
+                    bool edge = x < border || y < border
+                                || x >= spec.Width - border || y >= spec.Height - border;
+                    if (edge)
+                    {
+                        Set(pixels, spec, x, y, spec.Accent);
+                    }
+                }
+            }
+
+            if (!ticked)
+            {
+                return;
+            }
+
+            // Two strokes of a hand-drawn tick, measured off the box rather than fixed, so the
+            // same shape comes out of a sixteen pixel box and a thirty-two pixel one.
+            int thickness = Math.Max(1, spec.Height / 8);
+            int shortLeg = Math.Max(2, spec.Width / 5);
+            int longLeg = Math.Max(3, spec.Width / 3);
+            int startX = spec.Width / 4;
+            int startY = spec.Height / 2;
+
+            for (int i = 0; i < shortLeg; i++)
+            {
+                for (int t = 0; t < thickness; t++)
+                {
+                    Set(pixels, spec, startX + i, startY - i - t, spec.Body);
+                }
+            }
+
+            int turnX = startX + shortLeg - 1;
+            int turnY = startY - shortLeg + 1;
+            for (int i = 0; i < longLeg; i++)
+            {
+                for (int t = 0; t < thickness; t++)
+                {
+                    Set(pixels, spec, turnX + i, turnY + i - t, spec.Body);
+                }
+            }
+        }
+
+        /// <summary>One cycle of a dotted rule: solid for half its width, then nothing.</summary>
+        private static void DrawDottedRule(Color32[] pixels, PlaceholderSpriteSpec spec)
+        {
+            int dot = Math.Max(1, spec.Width / 2);
+            Fill(pixels, spec, 0, 0, dot, spec.Height, spec.Accent);
         }
 
         private static void Set(

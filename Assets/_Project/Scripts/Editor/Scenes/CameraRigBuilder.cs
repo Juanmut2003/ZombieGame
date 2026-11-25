@@ -69,6 +69,36 @@ namespace ZombieGame.Editor.Scenes
             pixelPerfect.cropFrame = PixelPerfectCamera.CropFrame.None;
         }
 
+        /// <summary>
+        /// Holds a camera's view inside the ground that has been painted for it.
+        /// </summary>
+        /// <remarks>
+        /// Every scene that follows somebody needs this. Without it the first walk to the edge
+        /// of the map puts the camera's clear colour on screen — black down the side of the
+        /// window on anything wider than the drawing, which looks like a broken fullscreen mode
+        /// rather than the end of the world.
+        /// </remarks>
+        /// <param name="camera">The camera to hold. Must already carry a follow.</param>
+        /// <param name="ground">The painted ground, in world units.</param>
+        public static void KeepInside(Camera camera, Rect ground)
+        {
+            CameraFollow? follow = camera.GetComponent<CameraFollow>();
+            if (follow == null)
+            {
+                Debug.LogWarning(
+                    $"[Camera] '{camera.name}' has no follow on it; it cannot be held inside "
+                    + "anything.");
+                return;
+            }
+
+            var serialized = new SerializedObject(follow);
+            serialized.FindProperty("_bounded").boolValue = true;
+            serialized.FindProperty("_ground").rectValue = ground;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            follow.SnapToTarget();
+        }
+
         private static void AttachFollow(
             GameObject cameraObject, Transform? target, float sharpness, float deadzoneRadius)
         {

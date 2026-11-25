@@ -225,6 +225,43 @@ namespace ZombieGame.AI
             SpawnAtRim(_balance.HeatSpawnsPerStage);
         }
 
+        /// <summary>
+        /// Walks fresh zombies in at one spot: a lane rather than a ring.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §6. A zone draws its crowd in from every side, because the player is
+        /// somewhere in the middle of it. A base is approached: they come up the road, and where
+        /// that road meets the plot is a thing the player can build against. Scattered a little
+        /// along the way so a wave arrives as a crowd and not as a column.
+        /// </remarks>
+        /// <param name="spot">Where the lane meets the plot.</param>
+        /// <param name="count">How many to walk in.</param>
+        /// <param name="spread">How far around that spot they are scattered.</param>
+        /// <returns>How many actually arrived. Fewer when the horde is full.</returns>
+        public int SpawnAt(Vector2 spot, int count, float spread)
+        {
+            if (_definitions.Length == 0)
+            {
+                return 0;
+            }
+
+            int spawned = 0;
+            for (int i = 0; i < count && !_manager.IsFull; i++)
+            {
+                var scatter = new Vector2(
+                    (float)((_rimRandom.NextDouble() * 2d) - 1d) * spread,
+                    (float)((_rimRandom.NextDouble() * 2d) - 1d) * spread);
+
+                int type = _rimRandom.Next(_definitions.Length);
+                if (_manager.Spawn(_definitions[type], spot + scatter, type) != 0)
+                {
+                    spawned++;
+                }
+            }
+
+            return spawned;
+        }
+
         /// <summary>Puts fresh zombies down around the edge of the spawn area.</summary>
         public int SpawnAtRim(int count)
         {

@@ -75,5 +75,36 @@ namespace ZombieGame.Core.Rendering
             float blend = 1f - Mathf.Exp(-settings.Sharpness * deltaSeconds);
             return current + ((aim - current) * blend);
         }
+
+        /// <summary>
+        /// Holds the camera inside the ground it is looking at.
+        /// </summary>
+        /// <remarks>
+        /// A following camera on a place with edges will sooner or later show what is past the
+        /// edge, which in a tile world is the clear colour. Keeping the <b>view</b> inside the
+        /// ground rather than the camera's own position is the whole job, so this takes half a
+        /// screen and works in from the sides.
+        /// Ground narrower than the view is centred instead of clamped: there is no position
+        /// that hides both edges, and a camera that cannot satisfy its limits should sit in the
+        /// middle of what there is rather than jam against one side.
+        /// </remarks>
+        /// <param name="wanted">Where the follow would like the camera to be.</param>
+        /// <param name="ground">The rectangle the view has to stay inside.</param>
+        /// <param name="halfView">Half the width and height the camera shows.</param>
+        public static Vector2 Inside(Vector2 wanted, Rect ground, Vector2 halfView) =>
+            new(
+                Within(wanted.x, ground.xMin, ground.xMax, halfView.x),
+                Within(wanted.y, ground.yMin, ground.yMax, halfView.y));
+
+        private static float Within(float wanted, float min, float max, float half)
+        {
+            float keep = Mathf.Max(0f, half);
+            if (max - min <= keep * 2f)
+            {
+                return (min + max) * 0.5f;
+            }
+
+            return Mathf.Clamp(wanted, min + keep, max - keep);
+        }
     }
 }

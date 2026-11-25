@@ -67,6 +67,12 @@ namespace ZombieGame.Editor.Art
         private static readonly Color32 HubBody = new(22, 26, 25, 240);
         private static readonly Color32 HubEdge = new(158, 176, 150, 255);
 
+        // The task card's furniture: tick boxes and the dotted rule between two lines. Drawn
+        // white, because the row tints them with the colour the line is written in — a box that
+        // carried its own colour would be the one thing on the card that did not fade when the
+        // line was ticked off.
+        private static readonly Color32 CardMark = new(255, 255, 255, 255);
+
         /// <summary>
         /// Every placeholder the project ships, with the folder each one belongs in.
         /// </summary>
@@ -106,6 +112,13 @@ namespace ZombieGame.Editor.Art
                     "ui_wheel_wedge", 256, 256, PlaceholderShape.WheelWedge, WheelBody, WheelEdge)),
                 ("UI", new PlaceholderSpriteSpec(
                     "ui_wheel_hub", 128, 128, PlaceholderShape.WheelHub, HubBody, HubEdge)),
+                ("UI", new PlaceholderSpriteSpec(
+                    "ui_task_box", 16, 16, PlaceholderShape.TickBox, CardMark, CardMark)),
+                ("UI", new PlaceholderSpriteSpec(
+                    "ui_task_box_ticked", 16, 16, PlaceholderShape.TickBoxTicked,
+                    CardMark, CardMark)),
+                ("UI", new PlaceholderSpriteSpec(
+                    "ui_task_rule", 8, 2, PlaceholderShape.DottedRule, CardMark, CardMark)),
             };
 
         /// <summary>Writes any placeholder that is not on disk yet.</summary>

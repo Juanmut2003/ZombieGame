@@ -154,6 +154,56 @@ namespace ZombieGame.Tests.EditMode
         }
 
         [Test]
+        public void TheViewStaysInsideTheGround()
+        {
+            // Twenty by twelve of ground, and a view eight by five.
+            var ground = new Rect(0f, 0f, 20f, 12f);
+            var half = new Vector2(4f, 2.5f);
+
+            Assert.That(
+                CameraFollowMath.Inside(new Vector2(10f, 6f), ground, half),
+                Is.EqualTo(new Vector2(10f, 6f)),
+                "the middle of the ground needs no holding");
+
+            Assert.That(
+                CameraFollowMath.Inside(new Vector2(-30f, 0f), ground, half).x,
+                Is.EqualTo(4f).Within(0.0001f),
+                "the left edge of the view should sit on the left edge of the ground");
+
+            Assert.That(
+                CameraFollowMath.Inside(new Vector2(99f, 99f), ground, half),
+                Is.EqualTo(new Vector2(16f, 9.5f)),
+                "and the far corner likewise");
+        }
+
+        [Test]
+        public void GroundSmallerThanTheViewIsCentredRatherThanJammedAgainstASide()
+        {
+            // A window wider than the whole site. Something has to show past the edge; it should
+            // be the same amount on both sides rather than all of it on one.
+            var ground = new Rect(-10f, -4f, 20f, 8f);
+
+            Assert.That(
+                CameraFollowMath.Inside(new Vector2(50f, 50f), ground, new Vector2(40f, 30f)),
+                Is.EqualTo(Vector2.zero));
+        }
+
+        [Test]
+        public void AViewOfNothingIsHeldByTheEdgesAlone()
+        {
+            var ground = new Rect(0f, 0f, 10f, 10f);
+
+            Assert.That(
+                CameraFollowMath.Inside(new Vector2(-5f, 20f), ground, Vector2.zero),
+                Is.EqualTo(new Vector2(0f, 10f)));
+
+            Assert.That(
+                CameraFollowMath.Inside(new Vector2(-5f, 20f), ground, new Vector2(-3f, -3f)),
+                Is.EqualTo(new Vector2(0f, 10f)),
+                "a negative half-view is nonsense and must not widen the limits");
+        }
+
+        [Test]
         public void TheReferenceHeightUpscalesCleanlyToFullHd()
         {
             Assert.That(

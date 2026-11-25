@@ -42,12 +42,14 @@ namespace ZombieGame.Editor.Scenes
             {
                 ZoneSceneParts.CreateStandaloneBootstrap(scene);
                 ZoneSceneParts.CreateGlobalLight(scene);
-                ZoneSceneParts.PaintTiles(scene, ZoneMaps.EmptyRoom(RoomWidth, RoomHeight));
+                ZoneMap room = ZoneSceneParts.PaintTiles(
+                    scene, ZoneMaps.EmptyRoom(RoomWidth, RoomHeight));
 
                 // Actors first: the camera is built around what it follows, and snapping it onto
                 // a target that does not exist yet would just park it at the origin.
                 Transform? player = ZoneSceneParts.CreateActors(scene, new Vector2(-1.5f, 0f));
                 Camera camera = CameraRigBuilder.Create(scene, player);
+                CameraRigBuilder.KeepInside(camera, room.Ground);
 
                 // After the camera, because aiming with the mouse means turning a screen point
                 // into a world one, and that needs the camera that will be doing the looking.

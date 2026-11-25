@@ -52,6 +52,11 @@ namespace ZombieGame.Base
         /// <summary>What is being held, or null while the hands are empty.</summary>
         public BuildingDefinition? Holding { get; private set; }
 
+        /// <summary>
+        /// Whether building is shut off altogether. True through a night (PROJECT.md 4.6).
+        /// </summary>
+        public bool Barred { get; set; }
+
         /// <summary>What the site last said about where the building is being held.</summary>
         public PlacementVerdict LastVerdict { get; private set; } = PlacementVerdict.OutsideTheSite;
 
@@ -102,6 +107,14 @@ namespace ZombieGame.Base
 
         private void Update()
         {
+            // Nothing is built while they are coming up the road: the mouse button is a swing
+            // by night, and the plan laid down by mistake would be paid for in materials.
+            if (Barred)
+            {
+                _ghost?.Hide();
+                return;
+            }
+
             ReadKeys();
 
             if (Holding == null)

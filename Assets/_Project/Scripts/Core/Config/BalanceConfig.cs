@@ -63,6 +63,27 @@ namespace ZombieGame.Core.Config
         [Min(0.05f)]
         private float _strollArriveDistance = 0.25f;
 
+        [Header("Nights at the base")]
+        [Tooltip("How many zombies walk in on the first night.")]
+        [SerializeField]
+        [Min(0)]
+        private int _firstNightZombies = 3;
+
+        [Tooltip("How many more come on each night after that.")]
+        [SerializeField]
+        [Min(0)]
+        private int _zombiesPerNight = 2;
+
+        [Tooltip("The most that ever come to one night.")]
+        [SerializeField]
+        [Min(1)]
+        private int _mostZombiesPerNight = 40;
+
+        [Tooltip("How far along the lane they are scattered as they walk in, in world units.")]
+        [SerializeField]
+        [Min(0.5f)]
+        private float _laneSpread = 2f;
+
         [Header("Health")]
         [Tooltip("Full health for the squad. Roughly a dozen bites, so being surrounded is fatal and one mistake is not.")]
         [SerializeField]
@@ -269,6 +290,18 @@ namespace ZombieGame.Core.Config
 
         /// <summary>How quickly a character reaches full speed.</summary>
         public float Acceleration => _acceleration;
+
+        /// <summary>How many zombies walk in on the first night at the base.</summary>
+        public int FirstNightZombies => _firstNightZombies;
+
+        /// <summary>How many more come on each night after that.</summary>
+        public int ZombiesPerNight => _zombiesPerNight;
+
+        /// <summary>The most that ever come to one night.</summary>
+        public int MostZombiesPerNight => _mostZombiesPerNight;
+
+        /// <summary>How far along the lane a wave is scattered as it walks in.</summary>
+        public float LaneSpread => _laneSpread;
 
         /// <summary>What pottering about multiplies walking speed by.</summary>
         public float StrollSpeedFactor => _strollSpeedFactor;

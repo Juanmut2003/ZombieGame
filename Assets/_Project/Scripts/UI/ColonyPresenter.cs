@@ -41,6 +41,10 @@ namespace ZombieGame.UI
         [SerializeField]
         private Button? _endDay;
 
+        [Tooltip("The night. With one, ending the day starts it instead of turning the day over.")]
+        [SerializeField]
+        private NightWatch? _night;
+
         private readonly StringBuilder _text = new();
 
         /// <summary>What the roster currently says. For tests.</summary>
@@ -65,8 +69,22 @@ namespace ZombieGame.UI
             }
         }
 
+        /// <summary>
+        /// Calls it a day — which, where there is a night to get through, means starting it.
+        /// </summary>
+        /// <remarks>
+        /// The button says the same thing either way, because from the player's side it is the
+        /// same decision: this is as much as I am doing today. Who turns the day over is the
+        /// night's business, once the last of them is down.
+        /// </remarks>
         private void OnEndDay()
         {
+            if (_night != null)
+            {
+                _night.EndDay();
+                return;
+            }
+
             if (_colony != null)
             {
                 _colony.EndDay();
@@ -144,6 +162,29 @@ namespace ZombieGame.UI
             if (_day == null || _colony == null)
             {
                 return;
+            }
+
+            // While they are on the plot there is one thing worth saying, and it is how many are
+            // left. Yesterday's harvest can wait until morning.
+            if (_night != null && _night.IsNight)
+            {
+                _text.Clear();
+                _text.Append("NIGHT ").Append(_night.Night);
+                _text.Append("   ").Append(_night.Left).Append(" STILL STANDING");
+                _text.Append("   HOLD THE PLOT");
+                _day.text = _text.ToString();
+
+                if (_endDay != null)
+                {
+                    _endDay.interactable = false;
+                }
+
+                return;
+            }
+
+            if (_endDay != null && !_endDay.interactable)
+            {
+                _endDay.interactable = true;
             }
 
             if (_colony.DaysLived == 0)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using ZombieGame.Base;
+using ZombieGame.Core.Tasks;
 using ZombieGame.Economy;
 
 namespace ZombieGame.Tests.EditMode
@@ -38,18 +39,18 @@ namespace ZombieGame.Tests.EditMode
             return building;
         }
 
-        private static ColonyTask Line(IReadOnlyList<ColonyTask> tasks, int index) => tasks[index];
+        private static TaskLine Line(IReadOnlyList<TaskLine> tasks, int index) => tasks[index];
 
         [Test]
         public void AnEmptyPlotHasEverythingStillToDo()
         {
             var site = new BuildSite(Vector2.zero, 10, 10);
-            IReadOnlyList<ColonyTask> tasks =
+            IReadOnlyList<TaskLine> tasks =
                 ColonyTasks.Describe(site, new Colony(site), run: null, haulWanted: 10);
 
             Assert.That(tasks.Count, Is.EqualTo(ColonyTasks.Count));
-            Assert.That(ColonyTasks.AllDone(tasks), Is.False);
-            foreach (ColonyTask task in tasks)
+            Assert.That(TaskLines.AllDone(tasks), Is.False);
+            foreach (TaskLine task in tasks)
             {
                 Assert.That(task.Done, Is.False, $"'{task.Title}' starts ticked");
                 Assert.That(task.Title, Is.Not.Empty);
@@ -66,7 +67,7 @@ namespace ZombieGame.Tests.EditMode
                 Building(BuildingCategory.Barracks),
                 out _);
 
-            IReadOnlyList<ColonyTask> tasks =
+            IReadOnlyList<TaskLine> tasks =
                 ColonyTasks.Describe(site, new Colony(site), run: null, haulWanted: 10);
 
             Assert.That(Line(tasks, 0).Done, Is.True, "the barracks line did not tick");
@@ -113,7 +114,7 @@ namespace ZombieGame.Tests.EditMode
 
             Assert.That(colony.Assign(rae.Id, id), Is.True);
 
-            ColonyTask work = Line(ColonyTasks.Describe(site, colony, null, 10), 2);
+            TaskLine work = Line(ColonyTasks.Describe(site, colony, null, 10), 2);
             Assert.That(work.Done, Is.True, "nobody counted as working");
             Assert.That(work.Detail, Does.Contain("1"));
         }
@@ -124,7 +125,7 @@ namespace ZombieGame.Tests.EditMode
             var site = new BuildSite(Vector2.zero, 10, 10);
             var run = new ColonyRun(new ColonyLedger());
 
-            ColonyTask raid = Line(ColonyTasks.Describe(site, null, run, 10), 3);
+            TaskLine raid = Line(ColonyTasks.Describe(site, null, run, 10), 3);
             Assert.That(raid.Done, Is.False);
             Assert.That(raid.Detail, Is.EqualTo("0 / 10"));
 
@@ -160,7 +161,7 @@ namespace ZombieGame.Tests.EditMode
             run.Bank(10);
 
             Assert.That(
-                ColonyTasks.AllDone(ColonyTasks.Describe(site, colony, run, 10)),
+                TaskLines.AllDone(ColonyTasks.Describe(site, colony, run, 10)),
                 Is.True);
         }
 
@@ -168,7 +169,7 @@ namespace ZombieGame.Tests.EditMode
         public void AskingForNothingIsAlreadyDone()
         {
             var site = new BuildSite(Vector2.zero, 10, 10);
-            ColonyTask raid = Line(ColonyTasks.Describe(site, null, null, 0), 3);
+            TaskLine raid = Line(ColonyTasks.Describe(site, null, null, 0), 3);
 
             Assert.That(raid.Done, Is.True, "a haul of nothing cannot be outstanding");
         }

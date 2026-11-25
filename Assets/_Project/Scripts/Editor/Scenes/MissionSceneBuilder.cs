@@ -92,6 +92,7 @@ namespace ZombieGame.Editor.Scenes
 
                 Transform? player = ZoneSceneParts.CreateActors(scene, map.PlayerStart);
                 Camera camera = CameraRigBuilder.Create(scene, player);
+                CameraRigBuilder.KeepInside(camera, map.Ground);
                 ZoneSceneParts.WireAim(player, camera);
 
                 // Scattered around the rooms the map marked, not evenly over the whole zone:

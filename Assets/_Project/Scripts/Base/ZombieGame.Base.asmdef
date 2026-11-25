@@ -3,7 +3,9 @@
     "rootNamespace": "ZombieGame.Base",
     "references": [
         "ZombieGame.Core",
+        "ZombieGame.AI",
         "ZombieGame.Characters",
+        "ZombieGame.Waves",
         "ZombieGame.Economy",
         "Unity.InputSystem"
     ],

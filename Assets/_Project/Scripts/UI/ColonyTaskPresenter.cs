@@ -1,10 +1,10 @@
 #nullable enable
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using ZombieGame.Base;
 using ZombieGame.Core.Config;
+using ZombieGame.Core.Tasks;
 
 namespace ZombieGame.UI
 {
@@ -41,9 +41,13 @@ namespace ZombieGame.UI
         [SerializeField]
         private BalanceConfig? _balance;
 
-        [Tooltip("The list of orders.")]
+        [Tooltip("The card the orders are written on.")]
         [SerializeField]
-        private Text? _list;
+        private TaskCardView? _card;
+
+        [Tooltip("The line under the card that says what the squad brought home.")]
+        [SerializeField]
+        private Text? _haul;
 
         [Tooltip("The button that sends the squad out.")]
         [SerializeField]
@@ -53,20 +57,14 @@ namespace ZombieGame.UI
         [SerializeField]
         private Text? _raidLabel;
 
-        // The HUD's dark blue, and a washed-out version of it. See BuildHintPresenter: the glyphs
-        // are white, so these are the text's whole appearance rather than a tint over it.
-        [Tooltip("Colour of a list that is still outstanding.")]
-        [SerializeField]
-        private Color _open = new(0.15f, 0.23f, 0.56f, 1f);
+        /// <summary>What the heading says once every order is ticked.</summary>
+        public const string AllDoneHeading = "SURVIVOR TASKS   ALL DONE";
 
-        [Tooltip("Colour of a list that is done, which recedes rather than changing hue.")]
-        [SerializeField]
-        private Color _done = new(0.42f, 0.45f, 0.55f, 1f);
+        /// <summary>What the heading says the rest of the time.</summary>
+        public const string Heading = "SURVIVOR TASKS";
 
-        private readonly StringBuilder _text = new();
-
-        /// <summary>What the panel currently says. For tests.</summary>
-        public string ListText => _list == null ? string.Empty : _list.text;
+        /// <summary>What the card currently says. For tests.</summary>
+        public string ListText => _card == null ? string.Empty : _card.Text;
 
         /// <summary>What the button currently says. For tests.</summary>
         public string RaidLabelText => _raidLabel == null ? string.Empty : _raidLabel.text;
@@ -111,42 +109,28 @@ namespace ZombieGame.UI
 
         private void ShowList()
         {
-            if (_list == null || _siteView == null)
+            if (_card == null || _siteView == null)
             {
                 return;
             }
 
             int wanted = _balance == null ? 0 : _balance.FirstRaidHaul;
-            IReadOnlyList<ColonyTask> tasks = ColonyTasks.Describe(
+            IReadOnlyList<TaskLine> tasks = ColonyTasks.Describe(
                 _siteView.Site,
                 _colony == null ? null : _colony.Colony,
                 ColonyRuns.Current,
                 wanted);
 
-            _text.Clear();
-            _text.Append(ColonyTasks.AllDone(tasks) ? "ORDERS  ALL DONE" : "ORDERS");
+            _card.Show(TaskLines.AllDone(tasks) ? AllDoneHeading : Heading, tasks);
 
-            foreach (ColonyTask task in tasks)
+            if (_haul == null)
             {
-                _text.Append('\n');
-                _text.Append(task.Done ? "[X] " : "[ ] ");
-                _text.Append(task.Title);
-
-                if (!string.IsNullOrEmpty(task.Detail))
-                {
-                    _text.Append("   ").Append(task.Detail);
-                }
+                return;
             }
 
-            // Said here rather than in a line of its own, because the trip is one of the orders
-            // and what it came to is the answer to that line.
-            if (_return != null && _return.CameHome)
-            {
-                _text.Append("\n\n").Append(_return.Line());
-            }
-
-            _list.text = _text.ToString();
-            _list.color = ColonyTasks.AllDone(tasks) ? _done : _open;
+            // Under the card rather than on it: the card is the list of what to do, and what the
+            // squad came home with is the answer to one of its lines rather than a line itself.
+            _haul.text = _return != null && _return.CameHome ? _return.Line() : string.Empty;
         }
 
         private void ShowButton()
