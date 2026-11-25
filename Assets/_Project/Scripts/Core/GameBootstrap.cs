@@ -69,6 +69,12 @@ namespace ZombieGame.Core
             // zone loading afterwards can read it.
             GameServices.Register(new CharacterSelection());
 
+            // The other way of answering the same question: a character the player put
+            // together out of parts rather than took off a card. Making one clears the choice
+            // and picking a card clears the build, so only one of the two ever has anything in
+            // it by the time a zone asks.
+            GameServices.Register(new CharacterCreation());
+
             Debug.Log($"[Boot] {GameServices.Count} services up.");
         }
 

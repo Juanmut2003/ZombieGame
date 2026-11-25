@@ -20,6 +20,10 @@ namespace ZombieGame.Core.Rendering
         [SerializeField]
         private SpriteRenderer? _renderer;
 
+        [Tooltip("More sprites of the same figure, drawn in the order they are listed.")]
+        [SerializeField]
+        private SpriteRenderer[] _layers = System.Array.Empty<SpriteRenderer>();
+
         private int _written = int.MinValue;
 
         // Compared with Unity's own operator rather than with `is null` or `??=`. A serialized
@@ -49,6 +53,17 @@ namespace ZombieGame.Core.Rendering
 
             _written = order;
             _renderer.sortingOrder = order;
+
+            // A figure built out of parts is several sprites standing in one place. They sort
+            // against the rest of the scene as one thing and against each other by the order
+            // they are listed, which is what keeps a hat on a head rather than behind it.
+            for (int i = 0; i < _layers.Length; i++)
+            {
+                if (_layers[i] != null)
+                {
+                    _layers[i].sortingOrder = order + i + 1;
+                }
+            }
         }
     }
 }

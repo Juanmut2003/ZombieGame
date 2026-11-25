@@ -81,6 +81,34 @@ namespace ZombieGame.Tests.EditMode
         }
 
         [Test]
+        public void TheColonistHasASheetOfTheirOwn()
+        {
+            // The face every unnamed person in the colony wears. They are the figures the player
+            // looks at all day while building, so a walk that never takes a step is the one
+            // thing they cannot have.
+            PlayableCharacter colonist = Load("Colonist");
+
+            Assert.That(colonist.Front.Length, Is.EqualTo(4), "they stand dead still");
+            Assert.That(colonist.Back.Length, Is.GreaterThan(0), "they vanish when they walk away");
+            Assert.That(colonist.Left.Length, Is.EqualTo(8));
+            Assert.That(colonist.Right.Length, Is.EqualTo(8));
+
+            foreach (Sprite[] view in new[]
+                     { colonist.Front, colonist.Back, colonist.Left, colonist.Right })
+            {
+                foreach (Sprite frame in view)
+                {
+                    Assert.That(frame, Is.Not.Null, "the colonist has a hole in a walk");
+                }
+            }
+
+            Assert.That(
+                colonist.Available,
+                Is.False,
+                "the colony's spare face is not somebody the player can be");
+        }
+
+        [Test]
         public void TheArcherIsOnTheRosterButNotYetPlayable()
         {
             PlayableCharacter archer = Load("Archer");

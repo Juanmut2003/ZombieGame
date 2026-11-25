@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.Tilemaps;
 using UnityEngine.UI;
+using ZombieGame.AI;
 using ZombieGame.Base;
 using ZombieGame.Characters;
 using ZombieGame.Core.Config;
@@ -114,6 +115,27 @@ namespace ZombieGame.Editor.Scenes
         private const float BodyLine = 20f;
 
         /// <summary>
+        /// Where the orders card's top-left corner sits, measured in from the screen's.
+        /// </summary>
+        /// <remarks>
+        /// Top left, under the four store lines, which is the same corner a zone puts it in
+        /// under the minimap. The base has no map to sit under, so the stores take that job.
+        /// </remarks>
+        private static readonly Vector2 TaskCardCorner = new(40f, 120f);
+
+        /// <summary>
+        /// How wide the orders card is.
+        /// </summary>
+        /// <remarks>
+        /// Under a third of the window, which is as much of it as a list of four has any claim
+        /// to: the plot is what the player is looking at. The longest order runs to about twenty
+        /// characters, and the face is proportional — nearer seven pixels to the character than
+        /// the twelve a worst-case monospaced rect is measured from — so twenty characters, a
+        /// tick box and a count fit inside this with room to spare.
+        /// </remarks>
+        private const float TaskCardWidth = 300f;
+
+        /// <summary>
         /// Ground nothing may be built on: the forecourt where the road comes in.
         /// </summary>
         private static readonly Vector2Int[] BlockedCells =
@@ -133,7 +155,8 @@ namespace ZombieGame.Editor.Scenes
 
                 Camera camera = CameraRigBuilder.Create(scene);
 
-                // Parked on the middle of the plot. Nothing follows anything here yet.
+                // On the middle of the plot to start with. The walker takes it over below, once
+                // there is somebody for it to follow.
                 camera.transform.position = new Vector3(
                     SiteOrigin.x + (SiteWidth * 0.5f),
                     SiteOrigin.y + (SiteHeight * 0.5f),
@@ -145,13 +168,53 @@ namespace ZombieGame.Editor.Scenes
                 (BuildPlacer placer, BuildSiteView site, Transform built) =
                     CreatePlacement(scene, camera);
                 Canvas canvas = CreateStoresHud(scene, camera, placer);
-                ColonyRuntime colony =
+                (ColonyRuntime colony, ColonyPresenter presenter) =
                     CreateColony(scene, camera, canvas, placer, site, built);
-                CreateWalker(scene);
+                (Transform? mc, MonoBehaviour[] weapons) = CreateWalker(scene);
+                WatchTheWalker(camera, mc);
                 CreateSurvivors(scene, colony, site, built);
+                CreateNight(scene, colony, placer, presenter, mc, weapons);
             });
 
             Debug.Log($"[Scenes] built {ProjectScenes.Base}");
+        }
+
+        /// <summary>
+        /// Puts the camera on the MC, inside the fence.
+        /// </summary>
+        /// <remarks>
+        /// The base used to be a parked camera on a plot that filled the window, which made the
+        /// whole colony look like a board rather than a place: everything there was, was on
+        /// screen, and walking changed nothing. The camera follows now, and the ground reaches
+        /// well past what fits on screen, so the plot is somewhere inside a site rather than the
+        /// site itself.
+        /// Held inside <see cref="GroundBounds"/>, which is the painted ground exactly: without
+        /// that the first walk to the fence puts the camera's clear colour on screen.
+        /// A slacker follow than a zone's — the base is not a fight, and a camera that answers
+        /// every step is restless to build on.
+        /// </remarks>
+        private static void WatchTheWalker(Camera camera, Transform? mc)
+        {
+            // The rig already carries one, parked with nothing to watch. A second would be
+            // refused outright: the component allows only one per object.
+            CameraFollow follow = camera.GetComponent<CameraFollow>();
+            if (follow == null)
+            {
+                follow = camera.gameObject.AddComponent<CameraFollow>();
+            }
+
+            var serialized = new SerializedObject(follow);
+            serialized.FindProperty("_target").objectReferenceValue = mc;
+            serialized.FindProperty("_sharpness").floatValue = 5f;
+            serialized.FindProperty("_deadzoneRadius").floatValue = 1.5f;
+            serialized.FindProperty("_bounded").boolValue = true;
+            serialized.FindProperty("_ground").rectValue = GroundBounds;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            if (mc is not null)
+            {
+                follow.SnapToTarget();
+            }
         }
 
         /// <summary>Lays the plot down as tiles, with grass running off round it.</summary>
@@ -177,18 +240,136 @@ namespace ZombieGame.Editor.Scenes
 
             Tilemap floor = ZoneSceneParts.CreateTilemapLayer(
                 gridObject.transform, "Tilemap_Floor", SortingBands.Floor);
+            Tilemap markings = ZoneSceneParts.CreateTilemapLayer(
+                gridObject.transform, "Tilemap_Markings", SortingBands.Markings);
+            Tilemap walls = ZoneSceneParts.CreateTilemapLayer(
+                gridObject.transform, "Tilemap_Walls", SortingBands.Walls);
+            Tilemap scrubMap = ZoneSceneParts.CreateTilemapLayer(
+                gridObject.transform, "Tilemap_Scrub", SortingBands.Scrub);
+
+            Tile[] scrub = TownArt.Scrub();
+            Tile[] fence = TownArt.Fence();
+            Tile[] wrecks = TownArt.Wrecks();
+            Tile? line = TownArt.CentreLine(across: true);
 
             for (int row = -MarginY; row < SiteHeight + MarginY; row++)
             {
                 for (int column = -MarginX; column < SiteWidth + MarginX; column++)
                 {
+                    var cell = new Vector3Int(column, row, 0);
                     bool onPlot = (uint)column < (uint)SiteWidth && (uint)row < (uint)SiteHeight;
+                    bool onStreet = OnStreet(column, row);
+
                     Tile[] set = onPlot
                         ? IsBlocked(column, row) && road.Length > 0 ? road : pavement
-                        : grass;
+                        : onStreet && road.Length > 0 ? road : grass;
 
-                    floor.SetTile(new Vector3Int(column, row, 0), Pick(set, column, row));
+                    floor.SetTile(cell, Pick(set, column, row));
+
+                    if (line is not null && row == StreetMiddle)
+                    {
+                        markings.SetTile(cell, line);
+                    }
+
+                    if (OnTheEdge(column, row) && fence.Length > 0)
+                    {
+                        walls.SetTile(cell, Pick(fence, column, row));
+                        continue;
+                    }
+
+                    if (Barricaded(column, row) && wrecks.Length > 0)
+                    {
+                        walls.SetTile(cell, Pick(wrecks, column, row));
+                        continue;
+                    }
+
+                    if (scrub.Length > 0 && Overgrown(column, row))
+                    {
+                        scrubMap.SetTile(cell, Pick(scrub, column, row));
+                    }
                 }
+            }
+
+            // After the tiles, never before: a collider added to an empty tilemap outside a
+            // running editor loop keeps the zero shapes it found there. See AddWallCollision.
+            ZoneSceneParts.AddWallCollision(walls.gameObject);
+        }
+
+        /// <summary>The ground, in world units, from the plot and the grass around it.</summary>
+        /// <remarks>
+        /// What the camera is held inside. Worked out from the same two margins the ground is
+        /// painted from, so the view can never reach past the last tile and show the clear
+        /// colour.
+        /// </remarks>
+        private static Rect GroundBounds =>
+            new(
+                SiteOrigin.x - MarginX,
+                SiteOrigin.y - MarginY,
+                SiteWidth + (MarginX * 2),
+                SiteHeight + (MarginY * 2));
+
+        /// <summary>The row the road's centre line is painted along.</summary>
+        private const int StreetMiddle = -4;
+
+        /// <summary>How many rows of road there are, centred on <see cref="StreetMiddle"/>.</summary>
+        private const int StreetHalf = 1;
+
+        /// <summary>The street along the front of the plot, which is where the night comes from.</summary>
+        private static bool OnStreet(int column, int row) =>
+            Mathf.Abs(row - StreetMiddle) <= StreetHalf || OnDriveway(column, row);
+
+        /// <summary>The way in: three cells of road from the street up to the forecourt.</summary>
+        private static bool OnDriveway(int column, int row) =>
+            (uint)column <= 2 && row > StreetMiddle + StreetHalf && row < 0;
+
+        /// <summary>The outermost ring of the ground, which is fenced.</summary>
+        private static bool OnTheEdge(int column, int row) =>
+            column == -MarginX
+            || column == SiteWidth + MarginX - 1
+            || row == -MarginY
+            || row == SiteHeight + MarginY - 1;
+
+        /// <summary>
+        /// Where the street meets the fence, which is blocked with wrecks rather than fenced.
+        /// </summary>
+        /// <remarks>
+        /// A fence alone across a road reads as a mistake. Burnt-out cars pulled across it in
+        /// front of the fence read as something the colony did, and answer the question the
+        /// fence raises: why the street does not simply carry on to the next town.
+        /// </remarks>
+        private static bool Barricaded(int column, int row) =>
+            Mathf.Abs(row - StreetMiddle) <= StreetHalf
+            && (column == -MarginX + 1 || column == SiteWidth + MarginX - 2);
+
+        /// <summary>
+        /// Where bushes and trees have taken the grass back.
+        /// </summary>
+        /// <remarks>
+        /// Everything outside the plot except a cell's clearance around it, the street and the
+        /// way in. Scattered by a hash of the cell rather than at random, so the same ground
+        /// comes out of every rebuild and a screenshot can be compared with the one before it.
+        /// </remarks>
+        private static bool Overgrown(int column, int row)
+        {
+            bool nearPlot = column >= -1 && column <= SiteWidth
+                            && row >= -1 && row <= SiteHeight;
+            if (nearPlot || OnStreet(column, row))
+            {
+                return false;
+            }
+
+            // One cell in six, which from inside the plot reads as a wood thinning out towards
+            // the fence rather than as a lawn with shrubs parked on it.
+            return Scatter(column, row) % 6 == 0;
+        }
+
+        /// <summary>A stable number per cell, for anything that has to look scattered.</summary>
+        private static int Scatter(int column, int row)
+        {
+            unchecked
+            {
+                int hash = (column * 73856093) ^ (row * 19349663);
+                return Mathf.Abs(hash);
             }
         }
 
@@ -358,7 +539,7 @@ namespace ZombieGame.Editor.Scenes
         /// day is over. That is what makes the base turn-shaped against the zones' real time,
         /// and it means there has to be a button for it or the colony never eats.
         /// </remarks>
-        private static ColonyRuntime CreateColony(
+        private static (ColonyRuntime Colony, ColonyPresenter Presenter) CreateColony(
             Scene scene,
             Camera camera,
             Canvas canvas,
@@ -463,7 +644,7 @@ namespace ZombieGame.Editor.Scenes
 
             CreateBuildingWheel(scene, camera, canvas, site, actions);
             CreateOrders(scene, canvas, colony, site, balance);
-            return colony;
+            return (colony, presenter);
         }
 
         /// <summary>
@@ -479,7 +660,7 @@ namespace ZombieGame.Editor.Scenes
         /// The camera stays parked. A plot that fits on one screen needs no following, and a
         /// camera that follows is a camera that has to be told where the edges of the world are.
         /// </remarks>
-        private static void CreateWalker(Scene scene)
+        private static (Transform? Mc, MonoBehaviour[] Weapons) CreateWalker(Scene scene)
         {
             CharacterRosterBuilder.EnsureAll();
 
@@ -498,10 +679,79 @@ namespace ZombieGame.Editor.Scenes
 
             if (walker is null)
             {
-                return;
+                return (null, System.Array.Empty<MonoBehaviour>());
             }
 
-            ZoneSceneParts.MakeWalkable(walker.gameObject, who);
+            ZoneSceneParts.Walker body = ZoneSceneParts.MakeWalkable(walker.gameObject, who);
+            if (body.Input == null)
+            {
+                return (walker, System.Array.Empty<MonoBehaviour>());
+            }
+
+            // The belt is wired now and carried only at night (PROJECT.md 4.6): by day the
+            // weapons are switched off, so the one mouse button stays the building button.
+            MonoBehaviour[] weapons =
+                ZoneSceneParts.MakeArmed(walker.gameObject, body.Input, body.Stamina);
+            foreach (MonoBehaviour weapon in weapons)
+            {
+                weapon.enabled = false;
+            }
+
+            return (walker, weapons);
+        }
+
+        /// <summary>
+        /// The night: the road they come up, the horde that walks it, and what holds the plot.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.6 and 6. The lane starts below the forecourt, which is the one patch of
+        /// the plot nothing can be built on and already drawn as road — so they come in where
+        /// the road comes in, and what the player builds across it is their own business.
+        /// The horde puts nobody down at the start: a colony scene opened in the editor is a
+        /// quiet afternoon, and the wave arrives only when somebody calls it a day.
+        /// </remarks>
+        private static void CreateNight(
+            Scene scene,
+            ColonyRuntime colony,
+            BuildPlacer placer,
+            ColonyPresenter presenter,
+            Transform? mc,
+            MonoBehaviour[] weapons)
+        {
+            var lane = new Vector2(SiteOrigin.x + 1.5f, SiteOrigin.y - 2.5f);
+
+            ZombieDirector director = ZoneSceneParts.CreateHorde(
+                scene,
+                mc,
+                new Vector3(lane.x, lane.y, 0f),
+                area: new Vector2(2f, 1f),
+                onStart: 0);
+
+            GameObject nightObject = SceneBuilder.CreateObject(scene, "Night Watch");
+            NightWatch night = nightObject.AddComponent<NightWatch>();
+
+            var serializedNight = new SerializedObject(night);
+            serializedNight.FindProperty("_colony").objectReferenceValue = colony;
+            serializedNight.FindProperty("_director").objectReferenceValue = director;
+            serializedNight.FindProperty("_placer").objectReferenceValue = placer;
+            serializedNight.FindProperty("_lane").vector2Value = lane;
+            serializedNight.FindProperty("_balance").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<BalanceConfig>(BalanceConfigPath);
+
+            SerializedProperty carried = serializedNight.FindProperty("_weapons");
+            carried.arraySize = weapons.Length;
+            for (int i = 0; i < weapons.Length; i++)
+            {
+                carried.GetArrayElementAtIndex(i).objectReferenceValue = weapons[i];
+            }
+
+            serializedNight.ApplyModifiedPropertiesWithoutUndo();
+
+            // The button says END DAY either way; with a night in the scene it starts one
+            // instead of turning the day over.
+            var serializedPresenter = new SerializedObject(presenter);
+            serializedPresenter.FindProperty("_night").objectReferenceValue = night;
+            serializedPresenter.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Where each of the founders is standing when a run opens.</summary>
@@ -548,7 +798,7 @@ namespace ZombieGame.Editor.Scenes
             for (int i = 0; i < FounderSpots.Length; i++)
             {
                 bool first = i == 0;
-                string sprite = first ? "soldier_front_walk" : "survivor_front_walk";
+                string sprite = first ? "soldier_front_walk" : "scavenger_front_walk_0";
 
                 var spot = new Vector3(
                     SiteOrigin.x + FounderSpots[i].x, SiteOrigin.y + FounderSpots[i].y, 0f);
@@ -570,6 +820,16 @@ namespace ZombieGame.Editor.Scenes
                     first ? spare : nobody,
                     drifter,
                     first ? ZoneSceneParts.Dressing.TheSpare : ZoneSceneParts.Dressing.AsBuilt);
+
+                if (!first)
+                {
+                    // Nobody in particular, rolled out of the wardrobe. PROJECT.md 4.7: the
+                    // people the player watches all day have to be a crowd, and a crowd that
+                    // is one drawing repeated reads as a rendering fault rather than a colony.
+                    // The seed is the survivor's own number, so they come back the same person
+                    // every time the scene is opened and every time a save is loaded.
+                    ZoneSceneParts.AddLayers(colonist.gameObject, seed: i);
+                }
 
                 // The thread between one name on the colony's roster and this figure.
                 SurvivorBody body = colonist.gameObject.AddComponent<SurvivorBody>();
@@ -611,21 +871,40 @@ namespace ZombieGame.Editor.Scenes
             GameObject returnObject = SceneBuilder.CreateObject(scene, "Raid Return");
             RaidReturn came = returnObject.AddComponent<RaidReturn>();
 
-            int wanted = balance == null ? 10 : balance.FirstRaidHaul;
-            Text list = UiSceneParts.CreateLabel(
-                canvas.transform,
+            TaskCardView card = TaskCardParts.CreateCard(
+                canvas,
                 "Colony Orders",
-                "ORDERS\n[ ] BUILD A BARRACKS\n[ ] BUILD A FARM\n"
-                + $"[ ] PUT SOMEBODY TO WORK\n[ ] RAID THE TOWN FOR {wanted} SUPPLIES   0 / {wanted}",
-                // Under the four store lines and flush with their left edge. The longest order
-                // runs to about forty-five characters, and the squad's haul is added underneath
-                // it, so the box is both wider and taller than the list that fits an empty
-                // colony — what is written into the saved scene is the short version.
-                anchoredPosition: new Vector2(-160f, 55f),
-                size: new Vector2(560f, 190f),
+                ColonyTaskPresenter.Heading,
+                // Under the four store lines and flush with their left edge, which is where the
+                // list has always been. A card of four lines reaches about a hundred and forty
+                // down from there, clear of the hint line along the bottom.
+                TaskCardCorner,
+                TaskCardWidth,
+                rows: ColonyTasks.Count,
+                fontSize: BodyText);
+
+            // What an empty colony reads, written into the saved scene so the card is a list
+            // rather than four blank lines on the frame before the presenter first runs. Read
+            // off a throwaway plot rather than spelled out here: the orders have one author.
+            card.Show(
+                ColonyTaskPresenter.Heading,
+                ColonyTasks.Describe(
+                    new BuildSite(SiteOrigin, SiteWidth, SiteHeight),
+                    colony: null,
+                    run: null,
+                    balance == null ? 0 : balance.FirstRaidHaul));
+
+            Text haul = UiSceneParts.CreateLabel(
+                canvas.transform,
+                "Colony Haul",
+                string.Empty,
+                // Just under the card, flush with its left edge. Blank until the squad is back,
+                // which is why nothing is written into the saved scene.
+                anchoredPosition: new Vector2(-160f, -6f),
+                size: new Vector2(560f, BodyLine),
                 fontSize: BodyText,
                 colour: HudInk,
-                alignment: TextAnchor.UpperLeft);
+                alignment: TextAnchor.MiddleLeft);
 
             Button raid = UiSceneParts.CreateButton(
                 canvas.transform,
@@ -649,7 +928,8 @@ namespace ZombieGame.Editor.Scenes
             serialized.FindProperty("_raid").objectReferenceValue = launcher;
             serialized.FindProperty("_return").objectReferenceValue = came;
             serialized.FindProperty("_balance").objectReferenceValue = balance;
-            serialized.FindProperty("_list").objectReferenceValue = list;
+            serialized.FindProperty("_card").objectReferenceValue = card;
+            serialized.FindProperty("_haul").objectReferenceValue = haul;
             serialized.FindProperty("_raidButton").objectReferenceValue = raid;
             serialized.FindProperty("_raidLabel").objectReferenceValue =
                 raid.GetComponentInChildren<Text>();

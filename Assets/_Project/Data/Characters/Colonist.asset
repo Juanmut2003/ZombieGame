@@ -15,11 +15,29 @@ MonoBehaviour:
   _displayName: Colonist
   _blurb: One of the people who were here before you.
   _available: 0
-  _portrait: {fileID: 21300000, guid: 15054faed6061d84ab524c28aaa68760, type: 3}
+  _portrait: {fileID: 21300000, guid: 8ea754f0d46d5694cadec39c0f3985fe, type: 3}
   _front:
-  - {fileID: 21300000, guid: 15054faed6061d84ab524c28aaa68760, type: 3}
-  _back: []
+  - {fileID: 21300000, guid: 8ea754f0d46d5694cadec39c0f3985fe, type: 3}
+  - {fileID: 21300000, guid: c9db7edf947e06b429ce7f4f42c00b35, type: 3}
+  - {fileID: 21300000, guid: 31ad60b05bb5e294e9bafda9c5823026, type: 3}
+  - {fileID: 21300000, guid: a446f223c29c38e4db6c4147ebf19bed, type: 3}
+  _back:
+  - {fileID: 21300000, guid: a88192d217fc40f4d8322b8f466c0a98, type: 3}
   _left:
-  - {fileID: 21300000, guid: edb3870a21a42b54da6c840c8270b595, type: 3}
+  - {fileID: 21300000, guid: 93aaf8f91baceeb4a9e2d75bf09978be, type: 3}
+  - {fileID: 21300000, guid: 2a4324833a1a4dd43881f9b6bdfd85f8, type: 3}
+  - {fileID: 21300000, guid: d83179e9a935b5e47946b543eae58dce, type: 3}
+  - {fileID: 21300000, guid: 0ce3bcc439b318a449a2f93b8298554b, type: 3}
+  - {fileID: 21300000, guid: 945e06cf7090de443834e876a6e484be, type: 3}
+  - {fileID: 21300000, guid: 21f45537e4ccc73469b9f21bae042824, type: 3}
+  - {fileID: 21300000, guid: 411e81f096f5cf846a329c2d226eea9f, type: 3}
+  - {fileID: 21300000, guid: 4d76efafae5485a438f37b9176dd3545, type: 3}
   _right:
-  - {fileID: 21300000, guid: 3ab46740adf7e344b91026932c3c28b3, type: 3}
+  - {fileID: 21300000, guid: 275537b79143311449b2fa6e358e22be, type: 3}
+  - {fileID: 21300000, guid: 8dacdc100bbd1c743ad9bb398ad5abce, type: 3}
+  - {fileID: 21300000, guid: 483c1c6eb39eace448879f1c3bebfe5c, type: 3}
+  - {fileID: 21300000, guid: 728c9902de665b741aa2d04bc5dc3d2f, type: 3}
+  - {fileID: 21300000, guid: b2a01d34b06886e4295c45ccf77aed76, type: 3}
+  - {fileID: 21300000, guid: f58040f7907dd114ea9f6f6e04edd8db, type: 3}
+  - {fileID: 21300000, guid: dab7b2330e96478438ba93e643188f48, type: 3}
+  - {fileID: 21300000, guid: ce75b6cf626241f47993542cb760776b, type: 3}

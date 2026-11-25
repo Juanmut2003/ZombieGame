@@ -51,15 +51,21 @@ namespace ZombieGame.Editor.Scenes
             string output = ArgumentOr("-output", "Screenshot.png");
             int width = int.Parse(ArgumentOr("-width", (ReferenceWidth * 2).ToString()));
             int height = int.Parse(ArgumentOr("-height", (ReferenceHeight * 2).ToString()));
+            string show = ArgumentOr("-show", string.Empty);
 
-            Capture(scenePath, output, width, height);
+            Capture(scenePath, output, width, height, show);
         }
 
         /// <summary>
         /// Opens <paramref name="scenePath"/>, renders its main camera and writes a PNG.
         /// </summary>
         /// <exception cref="InvalidOperationException">The scene has no usable camera.</exception>
-        public static void Capture(string scenePath, string outputPath, int width, int height)
+        /// <param name="show">
+        /// An object in the scene to switch on before rendering, for a screen that starts
+        /// hidden. Without it a menu's second screen could only ever be photographed by hand.
+        /// </param>
+        public static void Capture(
+            string scenePath, string outputPath, int width, int height, string show = "")
         {
             if (width <= 0 || height <= 0)
             {
@@ -68,6 +74,11 @@ namespace ZombieGame.Editor.Scenes
             }
 
             Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            if (!string.IsNullOrEmpty(show))
+            {
+                Switch(scene, show);
+            }
+
             Camera? camera = FindCamera(scene);
             if (camera is null)
             {
@@ -151,6 +162,32 @@ namespace ZombieGame.Editor.Scenes
             }
 
             camera.Render();
+        }
+
+        /// <summary>
+        /// Switches on the first object of that name, wherever it hangs in the scene.
+        /// </summary>
+        /// <remarks>
+        /// Searches the inactive objects too, which is the whole point: what is wanted is the
+        /// screen that is off. Says so in the log and carries on when there is no such object,
+        /// because a screenshot of the wrong thing is more useful than no screenshot at all.
+        /// </remarks>
+        private static void Switch(Scene scene, string wanted)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform found in
+                         root.GetComponentsInChildren<Transform>(includeInactive: true))
+                {
+                    if (found.gameObject.name == wanted)
+                    {
+                        found.gameObject.SetActive(true);
+                        return;
+                    }
+                }
+            }
+
+            Debug.LogWarning($"[Screenshot] nothing in the scene is called '{wanted}'.");
         }
 
         private static Camera? FindCamera(Scene scene)

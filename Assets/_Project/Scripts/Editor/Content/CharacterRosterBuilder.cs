@@ -115,9 +115,10 @@ namespace ZombieGame.Editor.Content
         /// <see cref="AllPaths"/> — because this is not somebody the player can be. It is the
         /// figure standing for the colonists who are only names today, cut to the same stature
         /// as everybody else so the plot does not look like two games at once.
-        /// Placeholder art, and said plainly: one drawing per direction, so they bob as they
-        /// walk but never take a step. A sheet of their own replaces this and nothing else
-        /// changes.
+        /// Their own sheet now — red jacket, big pack — cut from Docs/Characters. Four standing
+        /// frames, a back, and eight frames each way, which is what the people the player
+        /// watches all day need: the placeholder before it had one drawing per direction and
+        /// bobbed without ever taking a step.
         /// </remarks>
         private static void BuildColonist() =>
             Write(
@@ -125,11 +126,11 @@ namespace ZombieGame.Editor.Content
                 displayName: "Colonist",
                 blurb: "One of the people who were here before you.",
                 available: false,
-                portrait: "survivor_front_walk",
-                front: new[] { "survivor_front_walk" },
-                back: System.Array.Empty<string>(),
-                left: new[] { "survivor_side_left_walk" },
-                right: new[] { "survivor_side_right_walk" });
+                portrait: "scavenger_front_walk_0",
+                front: Numbered("scavenger_front_walk", 4),
+                back: new[] { "scavenger_back_walk" },
+                left: Numbered("scavenger_side_left_walk", 8),
+                right: Numbered("scavenger_side_right_walk", 8));
 
         private static void BuildSoldier() =>
             Write(

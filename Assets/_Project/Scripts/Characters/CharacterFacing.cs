@@ -2,6 +2,7 @@
 using System;
 using UnityEngine;
 using ZombieGame.Core.Rendering;
+using ZombieGame.Core.Roster;
 
 namespace ZombieGame.Characters
 {
@@ -64,6 +65,16 @@ namespace ZombieGame.Characters
 
         /// <summary>Which drawing of the current view is on screen.</summary>
         public int Frame { get; private set; }
+
+        /// <summary>
+        /// Which of the four drawn views the figure is showing.
+        /// </summary>
+        /// <remarks>
+        /// Read by the layers hung off a figure built out of parts. It is kept up to date even
+        /// when this component has no drawings of its own, which is exactly the case for such a
+        /// figure: then this is only the brain, and the three layers are the picture.
+        /// </remarks>
+        public CharacterView View { get; private set; } = CharacterView.Front;
 
         private void Awake()
         {
@@ -142,16 +153,44 @@ namespace ZombieGame.Characters
             Apply(Direction);
         }
 
+        /// <summary>
+        /// The phase of the stride, for layers that draw their own frame from it.
+        /// </summary>
+        public float Phase => _gait == null ? 0f : _gait.Phase;
+
+        /// <summary>
+        /// Takes every drawing away, leaving the component as nothing but the facing.
+        /// </summary>
+        /// <remarks>
+        /// For a figure built out of parts: the layers are the picture and this is the brain
+        /// that tells them which way everybody is looking. Without it the whole-figure drawing
+        /// the scene was built with would show through underneath three layers of somebody
+        /// else, which reads as a character wearing a second character.
+        /// </remarks>
+        public void Strip()
+        {
+            _front = Array.Empty<Sprite>();
+            _back = Array.Empty<Sprite>();
+            _left = Array.Empty<Sprite>();
+            _right = Array.Empty<Sprite>();
+
+            if (_renderer != null)
+            {
+                _renderer.sprite = null;
+            }
+        }
+
         private void Apply(Vector2 direction)
         {
             Direction = direction;
+            View = CharacterViews.Facing(direction, _sidewaysThreshold);
 
             if (_renderer == null)
             {
                 return;
             }
 
-            Sprite[] view = ViewFor(direction);
+            Sprite[] view = CharacterViews.Pick(View, _front, _back, _left, _right);
             if (view.Length == 0)
             {
                 return;
@@ -159,32 +198,13 @@ namespace ZombieGame.Characters
 
             // Standing still parks the gait at zero, so this lands on the first drawing of the
             // set — which is why the first drawing of every walk is the one to stand in.
-            float phase = _gait == null ? 0f : _gait.Phase;
-            Frame = StepCycle.Frame(phase, view.Length);
+            Frame = StepCycle.Frame(Phase, view.Length);
 
             Sprite pose = view[Frame];
             if (pose != null && _renderer.sprite != pose)
             {
                 _renderer.sprite = pose;
             }
-        }
-
-        private Sprite[] ViewFor(Vector2 direction)
-        {
-            if (Mathf.Abs(direction.x) >= _sidewaysThreshold)
-            {
-                Sprite[] sideways = direction.x > 0f ? _right : _left;
-                return sideways.Length > 0 ? sideways : _front;
-            }
-
-            // Walking up the screen is walking away, which is the one thing a top-down game can
-            // show without a turn animation. Art that has no back view keeps facing the camera.
-            if (direction.y > 0f && _back.Length > 0)
-            {
-                return _back;
-            }
-
-            return _front;
         }
     }
 }

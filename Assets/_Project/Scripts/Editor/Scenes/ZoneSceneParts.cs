@@ -303,12 +303,39 @@ namespace ZombieGame.Editor.Scenes
         }
 
         /// <summary>
-        /// The three lines a scavenge run needs: what it is for, what has been found, and what
-        /// the character could do right now.
+        /// How far the ground runs past a zone's drawing, in cells.
         /// </summary>
         /// <remarks>
-        /// Harmless in a zone with no mission in it — the lines stay blank, because nothing ever
-        /// publishes to them.
+        /// Enough to cover the widest window anybody is likely to play in: at one tile to
+        /// sixty-four screen pixels, twelve cells each side adds more than fifteen hundred
+        /// pixels to the drawing's own width.
+        /// </remarks>
+        private const int Skirt = 12;
+
+        /// <summary>Where the task card's top-left corner sits, measured from the screen's.</summary>
+        /// <remarks>
+        /// Under the minimap, which is a hundred and twenty-four tall at a ten pixel margin.
+        /// Changing either without the other leaves a gap or an overlap, so they are written
+        /// next to each other on purpose.
+        /// </remarks>
+        private static readonly Vector2 TaskCardCorner = new(10f, 142f);
+
+        /// <summary>How wide the card is in a zone.</summary>
+        private const float TaskCardWidth = 260f;
+
+        /// <summary>
+        /// What the run is for: the briefing across the top, the two things to do on the card
+        /// under the map, and the prompt by whatever is in reach.
+        /// </summary>
+        /// <remarks>
+        /// The briefing is a sentence — what the place is and where to leave from — and stays a
+        /// sentence. What the squad has to do with it is a list of two, and goes on the same card
+        /// in the same corner as the colony's orders in the base, so a player who learned to read
+        /// one already knows where to look for the other. The supply count moved onto the card
+        /// with them: a HUD that said it twice would be telling the player the same thing in two
+        /// places while they are being chased.
+        /// Harmless in a zone with no mission in it: the card starts hidden and nothing ever
+        /// publishes to it, so a sandbox shows bare screen rather than an empty sheet of paper.
         /// </remarks>
         private static void CreateMissionLines(Canvas canvas)
         {
@@ -321,15 +348,23 @@ namespace ZombieGame.Editor.Scenes
                 fontSize: 16,
                 colour: HudMuted);
 
-            Text supplies = UiSceneParts.CreateLabel(
-                canvas.transform,
-                "Supplies Label",
-                string.Empty,
-                anchoredPosition: new Vector2(330f, 212f),
-                size: new Vector2(200f, 22f),
-                fontSize: 14,
-                colour: HudAmmo,
-                alignment: TextAnchor.MiddleRight);
+            TaskCardView card = TaskCardParts.CreateCard(
+                canvas,
+                "Task Card",
+                MissionTaskPresenter.Heading,
+                TaskCardCorner,
+                TaskCardWidth,
+                rows: MissionTasks.Count,
+                fontSize: 14);
+
+            var cardPresenterObject = new GameObject("Mission Task Presenter", typeof(RectTransform));
+            cardPresenterObject.transform.SetParent(canvas.transform, worldPositionStays: false);
+            MissionTaskPresenter cardPresenter =
+                cardPresenterObject.AddComponent<MissionTaskPresenter>();
+
+            var serializedCard = new SerializedObject(cardPresenter);
+            serializedCard.FindProperty("_card").objectReferenceValue = card;
+            serializedCard.ApplyModifiedPropertiesWithoutUndo();
 
             Text prompt = UiSceneParts.CreateLabel(
                 canvas.transform,
@@ -344,9 +379,10 @@ namespace ZombieGame.Editor.Scenes
             presenterObject.transform.SetParent(canvas.transform, worldPositionStays: false);
             MissionPresenter presenter = presenterObject.AddComponent<MissionPresenter>();
 
+            // The briefing and the prompt. The supply count is on the card now, so nothing is
+            // wired to the count this presenter would otherwise write.
             var serialized = new SerializedObject(presenter);
             serialized.FindProperty("_objective").objectReferenceValue = objective;
-            serialized.FindProperty("_supplies").objectReferenceValue = supplies;
             serialized.FindProperty("_prompt").objectReferenceValue = prompt;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -878,6 +914,26 @@ namespace ZombieGame.Editor.Scenes
             int height = rows.Length;
             int width = rows[0].Length;
 
+            // Ground past the drawing, and the camera held inside all of it. A zone is a drawing
+            // with an edge; a window wider or taller than that drawing would otherwise show the
+            // camera's clear colour down the side, which in a fullscreen game reads as black
+            // bars rather than as the end of the map. The walls round the drawing still stop
+            // anybody walking out into it — this is backdrop, not somewhere to go.
+            int left = -(width / 2) - Skirt;
+            int bottom = -(height / 2) - Skirt;
+            map.Ground = new Rect(
+                left - 0.5f, bottom - 0.5f, width + (Skirt * 2), height + (Skirt * 2));
+
+            for (int row = bottom; row < bottom + height + (Skirt * 2); row++)
+            {
+                for (int column = left; column < left + width + (Skirt * 2); column++)
+                {
+                    floorMap.SetTile(
+                        new Vector3Int(column, row, 0),
+                        Variant(grassSet, grass ?? floor, column, row, 1));
+                }
+            }
+
             for (int row = 0; row < height; row++)
             {
                 for (int column = 0; column < width && column < rows[row].Length; column++)
@@ -1044,7 +1100,7 @@ namespace ZombieGame.Editor.Scenes
         /// <summary>
         /// Puts a small horde in the room, driven by one director rather than by itself.
         /// </summary>
-        internal static void CreateHorde(
+        internal static ZombieDirector CreateHorde(
             Scene scene,
             Transform? target,
             Vector3 at,
@@ -1092,6 +1148,7 @@ namespace ZombieGame.Editor.Scenes
             }
 
             serialized.ApplyModifiedPropertiesWithoutUndo();
+            return director;
         }
 
         /// <summary>
@@ -1461,9 +1518,15 @@ namespace ZombieGame.Editor.Scenes
             // somebody in it either way, so it is worth opening on its own.
             if (dressing == Dressing.ThePick)
             {
+                // Three empty layers, waiting. The MC is drawn as the scene built them unless
+                // the player made somebody of their own in the menu, and then the outfit
+                // hands the build to these and takes the whole-figure drawing away.
+                CharacterLayers? layers = AddLayers(player, seed: 0, dressNow: false);
+
                 CharacterOutfit outfit = player.AddComponent<CharacterOutfit>();
                 var serializedOutfit = new SerializedObject(outfit);
                 serializedOutfit.FindProperty("_fallback").objectReferenceValue = cast;
+                serializedOutfit.FindProperty("_layers").objectReferenceValue = layers;
                 serializedOutfit.ApplyModifiedPropertiesWithoutUndo();
             }
             else if (dressing == Dressing.TheSpare)
@@ -1522,6 +1585,29 @@ namespace ZombieGame.Editor.Scenes
             serializedTakedown.FindProperty("_stamina").objectReferenceValue = stamina;
             serializedTakedown.ApplyModifiedPropertiesWithoutUndo();
 
+            // Going through shelves and crates. Nothing to do in a zone without any.
+            PlayerInteractor interactor = player.AddComponent<PlayerInteractor>();
+            var serializedInteractor = new SerializedObject(interactor);
+            serializedInteractor.FindProperty("_input").objectReferenceValue = input;
+            serializedInteractor.ApplyModifiedPropertiesWithoutUndo();
+
+            MakeArmed(player, input, stamina);
+        }
+
+        /// <summary>
+        /// Hangs a belt on somebody: where they point, what they carry, and the two things that
+        /// answer the attack button.
+        /// </summary>
+        /// <remarks>
+        /// Written once for the zone and for the base. The colony scene wants exactly this and
+        /// none of the rest of <see cref="MakePlayable"/> — no shelves to search on the plot and
+        /// nothing to creep up on — and it wants the weapons switched off until a night starts,
+        /// which is what the returned components are for.
+        /// </remarks>
+        /// <returns>The two components that swing and fire, for switching on and off.</returns>
+        internal static MonoBehaviour[] MakeArmed(
+            GameObject player, PlayerInputReader input, CharacterStamina stamina)
+        {
             // Where the player points. Its camera is filled in once the rig exists.
             PlayerAim aim = player.AddComponent<PlayerAim>();
             var serializedAim = new SerializedObject(aim);
@@ -1539,12 +1625,6 @@ namespace ZombieGame.Editor.Scenes
             serializedLoadout.FindProperty("_input").objectReferenceValue = input;
             serializedLoadout.ApplyModifiedPropertiesWithoutUndo();
 
-            // Going through shelves and crates. Nothing to do in a zone without any.
-            PlayerInteractor interactor = player.AddComponent<PlayerInteractor>();
-            var serializedInteractor = new SerializedObject(interactor);
-            serializedInteractor.FindProperty("_input").objectReferenceValue = input;
-            serializedInteractor.ApplyModifiedPropertiesWithoutUndo();
-
             PlayerGun gun = player.AddComponent<PlayerGun>();
             var serializedGun = new SerializedObject(gun);
             serializedGun.FindProperty("_loadout").objectReferenceValue = loadout;
@@ -1559,6 +1639,8 @@ namespace ZombieGame.Editor.Scenes
             serializedMelee.FindProperty("_stamina").objectReferenceValue = stamina;
             serializedMelee.FindProperty("_aim").objectReferenceValue = aim;
             serializedMelee.ApplyModifiedPropertiesWithoutUndo();
+
+            return new MonoBehaviour[] { gun, melee };
         }
 
         /// <summary>
@@ -1612,6 +1694,128 @@ namespace ZombieGame.Editor.Scenes
             serializedStroll.FindProperty("_movement").objectReferenceValue = movement;
             serializedStroll.FindProperty("_area").rectValue = area;
             serializedStroll.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// Rebuilds a figure as three stacked sprites — legs, body, head — out of the wardrobe.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.7. The whole-figure drawing the actor was placed with stays on the
+        /// object and is simply emptied: the facing keeps reading the velocity and saying which
+        /// way everybody is looking, and the three layers are the picture. The sprites are also
+        /// written here, not only at runtime, so the saved scene shows the colony as a row of
+        /// different people instead of a row of identical ones.
+        /// </remarks>
+        /// <param name="actor">A figure already made walkable.</param>
+        /// <param name="seed">Which person to roll. The same number is the same face.</param>
+        /// <param name="build">Somebody in particular, or empty to use the seed.</param>
+        /// <param name="dressNow">
+        /// False leaves the figure wearing the drawing it was placed with and the layers empty,
+        /// which is what the MC wants: they are only taken apart if the player made somebody.
+        /// </param>
+        internal static CharacterLayers? AddLayers(
+            GameObject actor, int seed, CharacterBuild build = default, bool dressNow = true)
+        {
+            CharacterWardrobe wardrobe = CharacterPartLibrary.Load();
+            if (wardrobe == null || wardrobe.IsEmpty)
+            {
+                Debug.LogWarning(
+                    $"[Sandbox] no wardrobe; {actor.name} keeps the drawing they were placed with.");
+                return null;
+            }
+
+            Transform? body = actor.transform.Find(ActorSpriteName);
+            if (body is null)
+            {
+                Debug.LogWarning($"[Sandbox] {actor.name} has no '{ActorSpriteName}' child.");
+                return null;
+            }
+
+            var under = body.GetComponent<SpriteRenderer>();
+            SpriteRenderer legs = AddLayer(body, "Legs", under);
+            SpriteRenderer torso = AddLayer(body, "Torso", under);
+            SpriteRenderer head = AddLayer(body, "Head", under);
+
+            CharacterBuild worn = build.IsEmpty ? wardrobe.Random(seed) : build;
+
+            CharacterLayers layers = actor.AddComponent<CharacterLayers>();
+            var serialized = new SerializedObject(layers);
+            serialized.FindProperty("_wardrobe").objectReferenceValue = wardrobe;
+            serialized.FindProperty("_legs").objectReferenceValue = legs;
+            serialized.FindProperty("_body").objectReferenceValue = torso;
+            serialized.FindProperty("_head").objectReferenceValue = head;
+            serialized.FindProperty("_seed").intValue = seed;
+            serialized.FindProperty("_dressOnStart").boolValue = dressNow;
+            serialized.FindProperty("_build").FindPropertyRelative("Legs").stringValue = worn.Legs;
+            serialized.FindProperty("_build").FindPropertyRelative("Body").stringValue = worn.Body;
+            serialized.FindProperty("_build").FindPropertyRelative("Head").stringValue = worn.Head;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            // The three layers sort with the figure rather than each on their own, or a head
+            // would slide behind its own body as the colonist walks down the screen.
+            var sorting = actor.GetComponent<GroundSorting>();
+            if (sorting != null)
+            {
+                var serializedSorting = new SerializedObject(sorting);
+                SerializedProperty array = serializedSorting.FindProperty("_layers");
+                array.arraySize = 3;
+                array.GetArrayElementAtIndex(0).objectReferenceValue = legs;
+                array.GetArrayElementAtIndex(1).objectReferenceValue = torso;
+                array.GetArrayElementAtIndex(2).objectReferenceValue = head;
+                serializedSorting.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if (!dressNow)
+            {
+                return layers;
+            }
+
+            // What the scene is saved looking like: the standing frame of each worn part, with
+            // the whole-figure drawing underneath taken away.
+            Stand(legs, wardrobe.Find(CharacterPartKind.Legs, worn.Legs));
+            Stand(torso, wardrobe.Find(CharacterPartKind.Body, worn.Body));
+            Stand(head, wardrobe.Find(CharacterPartKind.Head, worn.Head));
+            if (under != null)
+            {
+                under.sprite = null;
+            }
+
+            CharacterFacing facing = actor.GetComponent<CharacterFacing>();
+            if (facing != null)
+            {
+                var serializedFacing = new SerializedObject(facing);
+                serializedFacing.FindProperty("_front").arraySize = 0;
+                serializedFacing.FindProperty("_back").arraySize = 0;
+                serializedFacing.FindProperty("_left").arraySize = 0;
+                serializedFacing.FindProperty("_right").arraySize = 0;
+                serializedFacing.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            return layers;
+        }
+
+        private static SpriteRenderer AddLayer(
+            Transform under, string name, SpriteRenderer? like)
+        {
+            var layer = new GameObject(name, typeof(SpriteRenderer));
+            layer.transform.SetParent(under, worldPositionStays: false);
+
+            SpriteRenderer renderer = layer.GetComponent<SpriteRenderer>();
+            if (like != null)
+            {
+                renderer.sortingLayerID = like.sortingLayerID;
+                renderer.sortingOrder = like.sortingOrder;
+            }
+
+            return renderer;
+        }
+
+        private static void Stand(SpriteRenderer renderer, CharacterPart? part)
+        {
+            if (part != null && part.Front.Length > 0)
+            {
+                renderer.sprite = part.Front[0];
+            }
         }
 
         /// <summary>Fills a serialized array with everybody on the roster, in menu order.</summary>

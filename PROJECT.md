@@ -371,6 +371,18 @@ keys as a zone. That is what §6 assumes when it says the defence is played in r
 — a wave cannot be fought by something that is not there — and it is what makes the plot a place
 rather than a diagram.
 
+**The plot sits inside a site.** The buildable plot is the tier's size and no larger (§4.2: a Tier-1
+plot of 14×8 is meant to be cramped), but it is not the whole of the place. The ground runs well
+past it on every side — grass gone to scrub, a street along the front with the colony's cars pulled
+across it where it meets the perimeter, and the drive up to the forecourt the night comes along. The
+whole site is **fenced**, and the fence is solid: it is the edge of the world here, and you are
+meant to find it by walking into it rather than by the ground running out.
+
+**The camera follows the MC** across that ground, held inside the fence so the view never leaves the
+site. A parked camera showing everything there is turns a colony into a board, and nothing the
+player does with the keys changes the picture. Following costs nothing — the base's clock still only
+moves when the day is ended — and buys the one thing the base was missing: somewhere to walk to.
+
 A walking character and a turn-shaped base are not in conflict, because **the clock is not a
 movement clock**. Time of day in the base only moves when the player ends the day (§12); walking
 about, like turning a building round or reading a panel, costs nothing and takes as long as it
@@ -394,9 +406,72 @@ same legs as the MC's — the same walls stop them and the same gait draws them 
 the plot and a pause, with the pace, the pauses and the patience in the `BalanceConfig`. When the
 colony grows bodies for everybody, it grows them from this.
 
-The MC on the plot **carries no weapon**. There is nothing there to shoot, the mouse button is
-already spoken for by building, and a gun that only ever hits your own farm is worse than no gun.
-They get one back when something arrives worth shooting at.
+The MC on the plot **carries no weapon by day**. There is nothing there to shoot, the mouse button
+is already spoken for by building, and a gun that only ever hits your own farm is worse than no
+gun. At night there is something worth shooting at, so the belt comes back out — see below.
+
+**The night is what ends the day.** Pressing END DAY no longer turns the day over: it starts the
+night. They come up the road, the colony holds the plot in real time, and the day only resolves
+once the last of them is down — so what the colony ate and grew is settled by a night that
+actually happened. The two kinds of time in §12 meet here, and the swap is total:
+
+- **By night nothing is built.** The one mouse button is the swing, and a barracks laid down by a
+  click that was meant to be a swing would be paid for in materials. The build menu is shut and
+  what was in hand is dropped.
+- **By night the MC is armed**, and by morning the belt goes away again. The weapons are wired
+  into the scene once and switched, not handed out and taken back.
+- A scene with no horde in it — the sandbox, a test about the economy — turns the day over at
+  once, exactly as it did before. No horde is a quiet night, not a warning.
+
+**How bad a night is** comes from the wave schedule (§6): a handful on the first night and a few
+more on each one after, up to a ceiling, with the numbers in the `BalanceConfig`. Noise, colony
+level, base size and the season all belong in that formula and none of them is in it yet.
+
+**They come up the road.** The lane starts below the forecourt — the one patch of the plot nothing
+can be built on, drawn as road — so where they enter is a fact about the base the player can build
+against, not a surprise. What a breach costs (buildings wrecked, residents hurt, stores eaten) is
+still §6's to settle and is **not implemented**: today they walk at the MC and have to be put down.
+
+### 4.7 Who the people are: parts, not portraits
+
+A survivor is **three drawings stacked up** — legs, body, head, in that order — rather than one
+drawing of a whole person. Every part is cut from the same grid of frames, so any head sits on any
+body over any legs, and a colony of twenty people needs a few coats and a few haircuts instead of
+twenty sheets of art.
+
+**The player makes their own.** The menu offers the roster's cards *and* a stand with arrows: one
+row per layer, a figure that changes as the arrows are pressed, a button that rolls a whole person
+and a button that says this is me. Taking a card unsays a made character and making one unsays the
+card — a run cannot start as two people.
+
+That stand is a screen of its own, reached from the menu, because making somebody is more than
+picking a head: it is also the name, the six numbers of §3.1, a trait and one of the five pasts of
+§3.2. The figure is the left third of it; the numbers and the pasts take the other two.
+
+**Everybody else is rolled.** A colonist is stored as a **seed**, not as a wardrobe's worth of
+names: the same number is the same face, every time the scene is opened and every time a save is
+loaded. That is what keeps the plot looking like a crowd rather than one person repeated, which
+reads as a rendering fault and not as a colony.
+
+**Adding a look is art plus a menu click**, never a code change — the same bargain the zombie skins
+strike (§4 of CLAUDE.md). A folder of frames under `Art/Sprites/Characters/Parts/` named for its
+layer becomes a part asset and joins the wardrobe when the parts are rebuilt.
+
+**A figure drawn whole can join the wardrobe, but only if it fits the format.** The drifter, the
+colony's scavenger and the survivor are split into the same three layers by horizontal bands cut
+on **the rows the drawn layers use** — head down to 31, body 26 to 46, legs 41 down to the feet
+at 59 — with the figure moved onto that same ground line first. That is what makes a split head
+sit on a drawn body: a shared cut is only shared if everybody stands on the same line and comes
+apart in the same places.
+
+**A figure that is drawn to other proportions stays out of the creator**, however good it looks
+on its own. A head that ends well below row 31, or shoulders that start above row 26, cannot be
+cut to the format without being cut through the face, and what comes out is not a person. Such a
+sheet is still useful as a whole character; it just is not a part. They are offered after the
+parts drawn as layers, which are what the creator opens on and what the colony rolls from.
+
+**The horde keeps its single sprite.** Three renderers per figure is a price paid for the tens of
+people the player looks at, not for the hundreds of zombies, who keep their skins (CLAUDE.md §4).
 
 ---
 
@@ -604,6 +679,24 @@ Named groups with territory, demands and attitudes. Reputation per faction (−1
   muzzle flashes, floodlights, window glow. Lighting is a gameplay system, not decoration.
 - **UI:** diegetic where possible — a clipboard for base management, a paper map for travel, a radio
   for faction comms.
+- **Tasks are a sheet of paper.** Everything the player has been asked to do — the colony's orders
+  in the base, a run's objectives in a zone — is written on one **task card**: tan paper with a
+  dark border and an offset shadow, headed `SURVIVOR TASKS`, one line per task with a **tick box**
+  on the left, what it stands at on the right, and a dotted rule between lines. It is pinned to the
+  **top-left corner**, under whatever map that screen has, and grows downwards as lines appear.
+  It stays a corner panel — **under a third of the window wide**, on a par with the status block
+  this kind of game puts in that corner. The screen belongs to the place, not to the list.
+  The card is **derived every frame** from the plot, the people and the run — there is no task
+  state to get out of step with the game — and it is the same card in both layers, so a player who
+  learned to read the colony's list already knows where to look in a zone. A line is ticked by a
+  drawn box rather than a glyph, because symbol coverage is the font pack's business. A done line
+  **fades**; it never turns a different colour. Lines past the card's capacity are a scene to fix,
+  not a scrollbar.
+  **The heading folds it away.** Clicking the heading leaves the heading, the count and nothing
+  else; clicking again brings the list back. A list is worth a corner of the screen while it is
+  being worked through and worth none of it while a wave is coming up the road. The card takes
+  clicks whether folded or not — the plot behind it is clickable, and a building placed through a
+  sheet of paper is a building nobody meant to place.
 - **HUD type:** the whole interface is set in one **pixel face**, never a smooth system font — a
   HUD drawn at 64 pixels to the tile and labelled in a smooth face reads as two games at once.
   Glyphs are drawn **white** and tinted by the label, so a label's colour is the text's entire

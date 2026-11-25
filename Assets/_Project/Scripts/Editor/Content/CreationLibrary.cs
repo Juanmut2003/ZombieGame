@@ -1,0 +1,307 @@
+#nullable enable
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using ZombieGame.Core.Roster;
+
+namespace ZombieGame.Editor.Content
+{
+    /// <summary>
+    /// Writes the assets the creator offers: the rules, the traits and the five pasts.
+    /// </summary>
+    /// <remarks>
+    /// The five backgrounds are PROJECT.md §3.2 word for word, and the traits are the pairs
+    /// §3.1 names. They are written from here rather than clicked together in the inspector so
+    /// that the design document and the assets cannot drift apart without somebody noticing:
+    /// running this again rewrites them from the table.
+    /// Fields already filled in by hand are overwritten. That is the point — the table is the
+    /// source, and tuning belongs in the numbers this does not touch.
+    /// </remarks>
+    public static class CreationLibrary
+    {
+        private const string Folder = "Assets/_Project/Data/Characters/Creation";
+        private const string RulesPath = Folder + "/CreationRules.asset";
+        private const string CataloguePath = Folder + "/CreationCatalogue.asset";
+
+        private readonly struct Trait
+        {
+            public Trait(string id, string name, string upside, string downside)
+            {
+                Id = id;
+                Name = name;
+                Upside = upside;
+                Downside = downside;
+            }
+
+            public string Id { get; }
+
+            public string Name { get; }
+
+            public string Upside { get; }
+
+            public string Downside { get; }
+        }
+
+        private readonly struct Past
+        {
+            public Past(
+                string id,
+                string name,
+                string blurb,
+                string[] skills,
+                string[] gear,
+                string passive,
+                string contact,
+                AttributeSpread lean)
+            {
+                Id = id;
+                Name = name;
+                Blurb = blurb;
+                Skills = skills;
+                Gear = gear;
+                Passive = passive;
+                Contact = contact;
+                Lean = lean;
+            }
+
+            public string Id { get; }
+
+            public string Name { get; }
+
+            public string Blurb { get; }
+
+            public string[] Skills { get; }
+
+            public string[] Gear { get; }
+
+            public string Passive { get; }
+
+            public string Contact { get; }
+
+            public AttributeSpread Lean { get; }
+        }
+
+        /// <summary>Rebuilds the creation assets from the table in PROJECT.md.</summary>
+        [MenuItem("ZombieGame/Content/Rebuild Character Creation")]
+        public static void BuildAll()
+        {
+            CreationCatalogue catalogue = Build();
+            EditorUtility.SetDirty(catalogue);
+            AssetDatabase.SaveAssets();
+            Debug.Log(
+                $"Character creation: {catalogue.Traits.Count} traits, "
+                + $"{catalogue.Backgrounds.Count} backgrounds.");
+        }
+
+        /// <summary>The catalogue, written if it is not there yet.</summary>
+        public static CreationCatalogue Build()
+        {
+            if (!AssetDatabase.IsValidFolder(Folder))
+            {
+                string parent = "Assets/_Project/Data/Characters";
+                if (!AssetDatabase.IsValidFolder(parent))
+                {
+                    AssetDatabase.CreateFolder("Assets/_Project/Data", "Characters");
+                }
+
+                AssetDatabase.CreateFolder(parent, "Creation");
+            }
+
+            CreationRules rules = Rules();
+            List<TraitDefinition> traits = Traits();
+            List<BackgroundDefinition> pasts = Pasts();
+
+            CreationCatalogue catalogue = Load() ?? ScriptableObject.CreateInstance<CreationCatalogue>();
+            if (AssetDatabase.GetAssetPath(catalogue).Length == 0)
+            {
+                AssetDatabase.CreateAsset(catalogue, CataloguePath);
+            }
+
+            var serialized = new SerializedObject(catalogue);
+            serialized.FindProperty("_rules").objectReferenceValue = rules;
+            Fill(serialized.FindProperty("_traits"), traits);
+            Fill(serialized.FindProperty("_backgrounds"), pasts);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return catalogue;
+        }
+
+        /// <summary>The catalogue as it is on disk, or null before it has been built.</summary>
+        public static CreationCatalogue? Load() =>
+            AssetDatabase.LoadAssetAtPath<CreationCatalogue>(CataloguePath);
+
+        private static void Fill<T>(SerializedProperty array, List<T> from)
+            where T : ScriptableObject
+        {
+            array.arraySize = from.Count;
+            for (int i = 0; i < from.Count; i++)
+            {
+                array.GetArrayElementAtIndex(i).objectReferenceValue = from[i];
+            }
+        }
+
+        private static CreationRules Rules()
+        {
+            CreationRules? rules = AssetDatabase.LoadAssetAtPath<CreationRules>(RulesPath);
+            if (rules == null)
+            {
+                rules = ScriptableObject.CreateInstance<CreationRules>();
+                AssetDatabase.CreateAsset(rules, RulesPath);
+
+                // Only on the first write: these are balance numbers, and a rebuild that reset
+                // them would undo every tuning pass that ever happened.
+                var serialized = new SerializedObject(rules);
+                serialized.FindProperty("_lowest").intValue = 1;
+                serialized.FindProperty("_highest").intValue = 10;
+                serialized.FindProperty("_start").intValue = 1;
+                serialized.FindProperty("_pool").intValue = 20;
+                serialized.FindProperty("_unnamed").stringValue = "Survivor";
+                serialized.FindProperty("_nameLimit").intValue = 16;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            return rules;
+        }
+
+        private static List<TraitDefinition> Traits()
+        {
+            var table = new[]
+            {
+                new Trait(
+                    "Trait_LightSleeper", "Light Sleeper",
+                    "Wakes at the first noise: night attacks never catch you asleep.",
+                    "Rests badly. Stamina comes back slower after a night at the base."),
+                new Trait(
+                    "Trait_IronStomach", "Iron Stomach",
+                    "Eats what there is. Spoiled food never makes you ill.",
+                    "Eats more of it. Your rations run out faster than anybody else's."),
+                new Trait(
+                    "Trait_Hemophobia", "Hemophobia",
+                    "Avoids the mess: you loot faster, because you do not linger.",
+                    "The sight of blood shakes you. Aim suffers while you are wounded."),
+                new Trait(
+                    "Trait_PackRat", "Pack Rat",
+                    "Carries more than anybody should be able to.",
+                    "Moves slower with a full pack, and will not leave anything behind."),
+                new Trait(
+                    "Trait_Steady", "Steady Hands",
+                    "A gun sits still in your hands. Shots land where you meant them.",
+                    "Slow to draw. The first shot of a fight takes longer to come."),
+                new Trait(
+                    "Trait_Loner", "Loner",
+                    "Works better alone: no morale lost from a thin colony.",
+                    "Survivors you lead take longer to trust you."),
+            };
+
+            var written = new List<TraitDefinition>(table.Length);
+            foreach (Trait trait in table)
+            {
+                string path = $"{Folder}/{trait.Id}.asset";
+                TraitDefinition? asset = AssetDatabase.LoadAssetAtPath<TraitDefinition>(path);
+                if (asset == null)
+                {
+                    asset = ScriptableObject.CreateInstance<TraitDefinition>();
+                    AssetDatabase.CreateAsset(asset, path);
+                }
+
+                var serialized = new SerializedObject(asset);
+                serialized.FindProperty("_displayName").stringValue = trait.Name;
+                serialized.FindProperty("_upside").stringValue = trait.Upside;
+                serialized.FindProperty("_downside").stringValue = trait.Downside;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                written.Add(asset);
+            }
+
+            return written;
+        }
+
+        private static List<BackgroundDefinition> Pasts()
+        {
+            var table = new[]
+            {
+                new Past(
+                    "Background_Soldier", "Ex-Bundeswehr Soldier",
+                    "Served, came home, and found the home gone.",
+                    new[] { "Firearms 3", "Tactics 2" },
+                    new[] { "Service pistol", "2 mags", "Vest" },
+                    "Squad under your command reloads 20% faster.",
+                    "Military remnant: Restbataillon",
+                    new AttributeSpread(2, 0, 1, 1, 0, 0)),
+                new Past(
+                    "Background_Medic", "Field Medic",
+                    "Patched people up under fire long before any of this.",
+                    new[] { "Medicine 3", "Science 1" },
+                    new[] { "Trauma kit", "Antibiotics x2" },
+                    "Downed squadmates bleed out 50% slower.",
+                    "Red Cross camp: Genesis",
+                    new AttributeSpread(0, 1, 1, 1, 2, 0)),
+                new Past(
+                    "Background_Farmer", "Farmer from the Alps",
+                    "Knows what grows, what keeps, and what is worth shooting.",
+                    new[] { "Farming 3", "Survival 2" },
+                    new[] { "Hunting rifle", "Seed crate", "Dog" },
+                    "Farm plots yield 15% more, animals available earlier.",
+                    "Mountain village network",
+                    new AttributeSpread(1, 0, 2, 1, 0, 1)),
+                new Past(
+                    "Background_Mechanic", "Industrial Mechanic",
+                    "Spent twenty years keeping machines alive. Habits die hard.",
+                    new[] { "Engineering 3", "Crafting 2" },
+                    new[] { "Toolbox", "Scrap", "Welder" },
+                    "Buildings cost 15% fewer materials and repair 25% faster.",
+                    "Scavenger guild: The Yard",
+                    new AttributeSpread(1, 0, 1, 0, 2, 1)),
+                new Past(
+                    "Background_Smuggler", "Smuggler",
+                    "Moved things that were not supposed to move. Still does.",
+                    new[] { "Negotiation 3", "Stealth 2" },
+                    new[] { "Silenced pistol", "Van", "Contraband" },
+                    "Better trade prices, and you start with a working vehicle.",
+                    "Black market: Die Boerse",
+                    new AttributeSpread(0, 2, 0, 1, 0, 2)),
+            };
+
+            var written = new List<BackgroundDefinition>(table.Length);
+            foreach (Past past in table)
+            {
+                string path = $"{Folder}/{past.Id}.asset";
+                BackgroundDefinition? asset =
+                    AssetDatabase.LoadAssetAtPath<BackgroundDefinition>(path);
+                if (asset == null)
+                {
+                    asset = ScriptableObject.CreateInstance<BackgroundDefinition>();
+                    AssetDatabase.CreateAsset(asset, path);
+                }
+
+                var serialized = new SerializedObject(asset);
+                serialized.FindProperty("_displayName").stringValue = past.Name;
+                serialized.FindProperty("_blurb").stringValue = past.Blurb;
+                Write(serialized.FindProperty("_skills"), past.Skills);
+                Write(serialized.FindProperty("_gear"), past.Gear);
+                serialized.FindProperty("_passive").stringValue = past.Passive;
+                serialized.FindProperty("_contact").stringValue = past.Contact;
+
+                SerializedProperty lean = serialized.FindProperty("_lean");
+                lean.FindPropertyRelative("Strength").intValue = past.Lean.Strength;
+                lean.FindPropertyRelative("Agility").intValue = past.Lean.Agility;
+                lean.FindPropertyRelative("Endurance").intValue = past.Lean.Endurance;
+                lean.FindPropertyRelative("Perception").intValue = past.Lean.Perception;
+                lean.FindPropertyRelative("Intellect").intValue = past.Lean.Intellect;
+                lean.FindPropertyRelative("Charisma").intValue = past.Lean.Charisma;
+
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                written.Add(asset);
+            }
+
+            return written;
+        }
+
+        private static void Write(SerializedProperty array, string[] lines)
+        {
+            array.arraySize = lines.Length;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                array.GetArrayElementAtIndex(i).stringValue = lines[i];
+            }
+        }
+    }
+}

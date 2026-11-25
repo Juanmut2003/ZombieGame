@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a94dde919b13a9d4e8131341baba1fe0, type: 3}
+  m_Name: head_redneck
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.CharacterPart
+  _kind: 2
+  _displayName: Redneck
+  _front:
+  - {fileID: 21300000, guid: 4309fd3af2c09a5459a9a60c7747b587, type: 3}
+  - {fileID: 21300000, guid: 66393cd730ef54c4587b9cfcee558c46, type: 3}
+  - {fileID: 21300000, guid: fac7765b0e6d982418d7ec31f42a9cf0, type: 3}
+  - {fileID: 21300000, guid: e16da2f9c28171a4f905330cb50b674e, type: 3}
+  _back:
+  - {fileID: 21300000, guid: c3a5a4e88a8fbd2469b3288264aaa64a, type: 3}
+  _left:
+  - {fileID: 21300000, guid: 9a7cb79584271c049a58e318c41567cf, type: 3}
+  - {fileID: 21300000, guid: 3e5c8e13b6834b84bab49dd671405a45, type: 3}
+  - {fileID: 21300000, guid: 95811a813640aeb4c95a231b9ec39ee4, type: 3}
+  - {fileID: 21300000, guid: fb07aaaccb4cd7348883de58417a188b, type: 3}
+  - {fileID: 21300000, guid: f363f5d32e7d7e140a09c147a84da578, type: 3}
+  - {fileID: 21300000, guid: 9e878b3404ac8b14fb4a46cef52a93ed, type: 3}
+  - {fileID: 21300000, guid: 9133bc2e014440a41a08bb73c584558b, type: 3}
+  - {fileID: 21300000, guid: 0d9275b7ea1a8b04e80f0bd688119f27, type: 3}
+  _right:
+  - {fileID: 21300000, guid: 47d2967df86ed124a88c780445c95582, type: 3}
+  - {fileID: 21300000, guid: 4a35a106da993444d9a308a891fb2e06, type: 3}
+  - {fileID: 21300000, guid: 35fb7e2382cc096488ec8d940e76e88a, type: 3}
+  - {fileID: 21300000, guid: b992f7299603d8f41a5a90c0cec54002, type: 3}
+  - {fileID: 21300000, guid: e4c52524c9e47d945a9123b24d278d34, type: 3}
+  - {fileID: 21300000, guid: 40665d68b47910847bf4c0b7f656e896, type: 3}
+  - {fileID: 21300000, guid: 5ccd0cdc4bfbd1d438ecd2dca3508ee1, type: 3}
+  - {fileID: 21300000, guid: 7ba29958b32ac8c409b93d98701dc26e, type: 3}

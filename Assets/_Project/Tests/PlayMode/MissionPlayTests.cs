@@ -14,6 +14,7 @@ using ZombieGame.Core.Physics;
 using ZombieGame.Core.SceneFlow;
 using ZombieGame.Economy;
 using ZombieGame.Missions;
+using ZombieGame.UI;
 
 namespace ZombieGame.Tests.PlayMode
 {
@@ -314,12 +315,85 @@ namespace ZombieGame.Tests.PlayMode
         [UnityTest]
         public IEnumerator TheHudSaysWhatTheRunIsFor()
         {
-            GameObject? objective = GameObject.Find("Objective Label");
-            Assert.That(objective, Is.Not.Null, "the HUD should carry the objective");
-
+            // After a frame, not before: the run announces itself on its first update, and the
+            // card keeps itself off the screen until something asks it for anything.
+            yield return null;
             yield return null;
 
-            Assert.That(objective!.GetComponent<Text>().text, Is.Not.Empty);
+            GameObject? briefing = GameObject.Find("Objective Label");
+            Assert.That(briefing, Is.Not.Null, "the HUD should carry the briefing");
+            Assert.That(briefing!.GetComponent<Text>().text, Is.Not.Empty);
+
+            GameObject? card = GameObject.Find("Task Card");
+            Assert.That(card, Is.Not.Null, "the HUD should carry the task card");
+
+            TaskCardView view = card!.GetComponent<TaskCardView>();
+            Assert.That(view, Is.Not.Null, "the card should be a card");
+            Assert.That(view.HeadingText, Is.EqualTo(MissionTaskPresenter.Heading));
+            Assert.That(
+                view.RowsShown,
+                Is.EqualTo(MissionTasks.Count),
+                "the run's objectives should be on it");
+            Assert.That(view.LineAt(0).Title, Is.Not.Empty, "the first line says what it is for");
+            Assert.That(
+                view.LineAt(1).Title,
+                Is.EqualTo(MissionTasks.ExtractionTitle),
+                "and the last one says how to finish");
+        }
+
+        [UnityTest]
+        public IEnumerator TheCameraNeverLooksPastThePaintedGround()
+        {
+            yield return null;
+
+            Camera camera = Camera.main;
+            var follow = camera.GetComponent<ZombieGame.Core.Rendering.CameraFollow>();
+            Assert.That(follow, Is.Not.Null, "the zone camera follows nothing");
+
+            Rect ground = follow.Ground;
+            Assert.That(
+                ground.width,
+                Is.GreaterThan(40f),
+                "the ground stops at the drawing, so a wide window shows black beside it");
+            Assert.That(ground.height, Is.GreaterThan(camera.orthographicSize * 2f));
+
+            // Shoved at the far corner of the map, the view still has ground under all of it.
+            _player.position = new Vector3(ground.xMin, ground.yMin, 0f);
+            for (int frame = 0; frame < 240; frame++)
+            {
+                yield return null;
+            }
+
+            float half = camera.orthographicSize * camera.aspect;
+            Assert.That(camera.transform.position.x - half, Is.GreaterThanOrEqualTo(ground.xMin - 0.01f));
+            Assert.That(
+                camera.transform.position.y - camera.orthographicSize,
+                Is.GreaterThanOrEqualTo(ground.yMin - 0.01f));
+        }
+
+        [UnityTest]
+        public IEnumerator TheTaskCardSitsUnderTheMap()
+        {
+            yield return null;
+
+            GameObject? card = GameObject.Find("Task Card");
+            GameObject? minimap = GameObject.Find("Minimap");
+            Assert.That(card, Is.Not.Null);
+            Assert.That(minimap, Is.Not.Null);
+
+            var cardRect = (RectTransform)card!.transform;
+            var mapRect = (RectTransform)minimap!.transform;
+
+            // Both are hung off the top-left corner, so their anchored positions can be compared
+            // directly: same left edge, and the card's top below the map's bottom.
+            Assert.That(
+                cardRect.anchoredPosition.x,
+                Is.EqualTo(mapRect.anchoredPosition.x).Within(0.01f),
+                "the card and the map should line up on the left");
+            Assert.That(
+                cardRect.anchoredPosition.y,
+                Is.LessThanOrEqualTo(mapRect.anchoredPosition.y - mapRect.sizeDelta.y),
+                "the card should start below the map, not over it");
         }
     }
 }

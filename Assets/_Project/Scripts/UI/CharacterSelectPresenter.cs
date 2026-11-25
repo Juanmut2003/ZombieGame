@@ -97,6 +97,13 @@ namespace ZombieGame.UI
                 return;
             }
 
+            // Taking a card unsays a character the player built for themselves. A run cannot
+            // start as two people, and the last thing said is the one that counts.
+            if (GameServices.TryGet(out CharacterCreation? made) && made is not null)
+            {
+                made.Clear();
+            }
+
             Refresh();
         }
 

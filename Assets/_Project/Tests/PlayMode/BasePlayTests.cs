@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using ZombieGame.Base;
 using ZombieGame.Core;
+using ZombieGame.Core.Rendering;
 using ZombieGame.Economy;
 using ZombieGame.UI;
 
@@ -678,13 +679,16 @@ namespace ZombieGame.Tests.PlayMode
                 Is.Not.Null,
                 "they will face one way for ever");
 
-            // PROJECT.md 4.6: no belt on the plot. The mouse button is building, and a weapon
-            // that can only ever hit your own farm is worse than none.
-            Assert.That(
-                mc.GetComponent<ZombieGame.Characters.PlayerGun>(),
-                Is.Null,
-                "the colonist is armed on their own farm");
-            Assert.That(mc.GetComponent<ZombieGame.Characters.PlayerMelee>(), Is.Null);
+            // PROJECT.md 4.6: the belt is wired into the scene and carried only at night. By
+            // day the mouse button is the building button, and a weapon that can only ever hit
+            // your own farm is worse than none — so the weapons are off, not absent.
+            var gun = mc.GetComponent<ZombieGame.Characters.PlayerGun>();
+            var bat = mc.GetComponent<ZombieGame.Characters.PlayerMelee>();
+
+            Assert.That(gun, Is.Not.Null, "there is nothing to hand them when a night starts");
+            Assert.That(bat, Is.Not.Null);
+            Assert.That(gun.enabled, Is.False, "the colonist is armed on their own farm");
+            Assert.That(bat.enabled, Is.False, "the colonist is armed on their own farm");
         }
 
         [UnityTest]
@@ -1012,6 +1016,119 @@ namespace ZombieGame.Tests.PlayMode
             Assert.That(stroll.AtWork, Is.False);
         }
 
+        private static NightWatch TheNight()
+        {
+            GameObject? watch = GameObject.Find("Night Watch");
+            Assert.That(watch, Is.Not.Null, "the base has no night");
+            return watch!.GetComponent<NightWatch>();
+        }
+
+        private static ZombieGame.AI.ZombieDirector TheHorde()
+        {
+            GameObject? director = GameObject.Find("Zombie Director");
+            Assert.That(director, Is.Not.Null, "nobody comes up the road");
+            return director!.GetComponent<ZombieGame.AI.ZombieDirector>();
+        }
+
+        /// <summary>Puts the whole wave down, which is the only way a night ends today.</summary>
+        private static void HoldThePlot()
+        {
+            ZombieGame.AI.ZombieManager horde = TheHorde().Manager;
+            for (int guard = 0; horde.Count > 0 && guard < 500; guard++)
+            {
+                horde.Damage(0, new ZombieGame.Combat.DamageInfo(9999f));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator EndingTheDayStartsANightAndTheNightEndsTheDay()
+        {
+            var colony = GameObject.Find("Colony")!.GetComponent<ColonyRuntime>();
+            NightWatch night = TheNight();
+            GameObject mc = GameObject.Find("MC")!;
+            var bat = mc.GetComponent<ZombieGame.Characters.PlayerMelee>();
+
+            yield return null;
+
+            Assert.That(colony.DaysLived, Is.EqualTo(0));
+            Assert.That(night.IsNight, Is.False, "the plot is under attack before anything began");
+            Assert.That(bat.enabled, Is.False, "the MC is armed in broad daylight");
+
+            night.EndDay();
+            yield return null;
+
+            // The day has not turned over: it is tonight that decides what yesterday was worth.
+            Assert.That(night.IsNight, Is.True, "nobody came");
+            Assert.That(night.Night, Is.EqualTo(1));
+            Assert.That(night.Arrived, Is.GreaterThan(0), "the wave was empty");
+            Assert.That(night.Left, Is.EqualTo(night.Arrived));
+            Assert.That(colony.DaysLived, Is.EqualTo(0), "the day turned over without a fight");
+
+            Assert.That(bat.enabled, Is.True, "the MC faces the wave bare-handed");
+            Assert.That(_placer.Barred, Is.True, "a barracks can be put up mid-fight");
+
+            HoldThePlot();
+            yield return null;
+            yield return null;
+
+            Assert.That(night.IsNight, Is.False, "the night never ended");
+            Assert.That(colony.DaysLived, Is.EqualTo(1), "the day never turned over");
+            Assert.That(bat.enabled, Is.False, "the belt stayed out in the morning");
+            Assert.That(_placer.Barred, Is.False, "building never came back");
+        }
+
+        [UnityTest]
+        public IEnumerator TheSecondNightIsWorseThanTheFirst()
+        {
+            NightWatch night = TheNight();
+            yield return null;
+
+            night.EndDay();
+            yield return null;
+            int first = night.Arrived;
+            HoldThePlot();
+            yield return null;
+            yield return null;
+
+            night.EndDay();
+            yield return null;
+
+            Assert.That(night.Night, Is.EqualTo(2), "the colony is living the same night twice");
+            Assert.That(
+                night.Arrived,
+                Is.GreaterThan(first),
+                "the second night is no worse than the first, so nothing has to be built");
+
+            HoldThePlot();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TheyWalkInFromTheRoadAndNotOntoThePlot()
+        {
+            NightWatch night = TheNight();
+            yield return null;
+
+            night.EndDay();
+            yield return null;
+
+            ZombieGame.AI.ZombieManager horde = TheHorde().Manager;
+            Assert.That(horde.Count, Is.GreaterThan(0));
+
+            // Below the plot, where the road is. A wave that appears among the buildings is a
+            // cheat however loud the colony has been.
+            for (int i = 0; i < horde.Count; i++)
+            {
+                Assert.That(
+                    horde.Get(i).Position.y,
+                    Is.LessThan(_placer.Site!.Origin.y),
+                    "a zombie started the night standing on the plot");
+            }
+
+            HoldThePlot();
+            yield return null;
+        }
+
         [UnityTest]
         public IEnumerator EverybodyInTheColonyHasABodyAndNoTwoShareOne()
         {
@@ -1204,6 +1321,128 @@ namespace ZombieGame.Tests.PlayMode
             Assert.That(presenter.ListText, Does.Contain("["), "nothing can be ticked off");
             Assert.That(presenter.RaidOffered, Is.True, "the raid button is dead on day one");
             Assert.That(presenter.RaidLabelText, Is.EqualTo("RAID TOWN"));
+        }
+
+        [UnityTest]
+        public IEnumerator TheOrdersAreOnACardWithOneLineEach()
+        {
+            yield return null;
+            yield return null;
+
+            GameObject? cardObject = GameObject.Find("Colony Orders");
+            Assert.That(cardObject, Is.Not.Null, "the orders have no card to sit on");
+
+            TaskCardView card = cardObject!.GetComponent<TaskCardView>();
+            Assert.That(card, Is.Not.Null, "the orders panel is not a card");
+            Assert.That(card.HeadingText, Is.EqualTo(ColonyTaskPresenter.Heading));
+            Assert.That(
+                card.RowsShown,
+                Is.EqualTo(ColonyTasks.Count),
+                "one line per order, no more and no fewer");
+            Assert.That(card.LineAt(0).Title, Does.Contain("BARRACKS"));
+            Assert.That(card.LineAt(0).Done, Is.False, "an empty plot has a barracks on it");
+        }
+
+        [UnityTest]
+        public IEnumerator BuildingSomethingTicksItsLineOffTheCard()
+        {
+            yield return null;
+
+            GameObject? cardObject = GameObject.Find("Colony Orders");
+            Assert.That(cardObject, Is.Not.Null);
+
+            TaskCardView card = cardObject!.GetComponent<TaskCardView>();
+            Assert.That(card.LineAt(0).Done, Is.False, "an empty plot has a barracks on it");
+
+            _placer.Hold(OfCategory(BuildingCategory.Barracks));
+            Assert.That(_placer.PlaceAt(new Vector2(7f, 4f)), Is.True);
+
+            yield return null;
+            yield return null;
+
+            // The card is derived from the plot every frame, so a building that is up ticks its
+            // own line without anything having to tell the card about it.
+            Assert.That(card.LineAt(0).Done, Is.True, "the barracks is up and the line is open");
+            Assert.That(card.LineAt(0).Detail, Is.EqualTo("UP"));
+            Assert.That(card.LineAt(1).Done, Is.False, "the farm ticked itself off too");
+        }
+
+        [UnityTest]
+        public IEnumerator TheCardFoldsAwayAndStaysFolded()
+        {
+            yield return null;
+            yield return null;
+
+            TaskCardView card = GameObject.Find("Colony Orders")!.GetComponent<TaskCardView>();
+            Assert.That(card.RowsShown, Is.EqualTo(ColonyTasks.Count));
+
+            card.Toggle();
+            yield return null;
+            yield return null;
+
+            // The presenter writes to the card every frame; a fold it undid would be a fold that
+            // lasted a frame.
+            Assert.That(card.Folded, Is.True);
+            Assert.That(card.RowsShown, Is.Zero, "the list is still across the plot");
+            Assert.That(card.LineCount, Is.EqualTo(ColonyTasks.Count), "and it forgot the orders");
+            Assert.That(card.Text, Does.Contain("BARRACKS"), "a folded card forgets what is on it");
+
+            card.Toggle();
+            yield return null;
+
+            Assert.That(card.RowsShown, Is.EqualTo(ColonyTasks.Count), "it did not come back");
+        }
+
+        [UnityTest]
+        public IEnumerator TheCameraFollowsTheWalkerAndStopsAtTheFence()
+        {
+            yield return null;
+
+            GameObject mc = GameObject.Find("MC")!;
+            Camera camera = Camera.main;
+            CameraFollow follow = camera.GetComponent<CameraFollow>();
+
+            Assert.That(follow, Is.Not.Null, "the base camera is parked");
+            Assert.That(follow.Target, Is.EqualTo(mc.transform), "it is not watching the MC");
+
+            Rect ground = follow.Ground;
+            Assert.That(ground.width, Is.GreaterThan(30f), "the site is one screen wide");
+            Assert.That(ground.height, Is.GreaterThan(16f));
+
+            float before = camera.transform.position.x;
+
+            // Walked, not teleported past the fence: the point is that the camera goes with them
+            // and then stops of its own accord.
+            mc.transform.position = new Vector3(ground.xMin + 3f, 0f, 0f);
+            for (int frame = 0; frame < 240; frame++)
+            {
+                yield return null;
+            }
+
+            float after = camera.transform.position.x;
+            Assert.That(after, Is.LessThan(before - 1f), "the camera stayed where it was");
+
+            float half = camera.orthographicSize * camera.aspect;
+            Assert.That(
+                after - half,
+                Is.GreaterThanOrEqualTo(ground.xMin - 0.01f),
+                "the camera is looking off the edge of the ground");
+        }
+
+        [UnityTest]
+        public IEnumerator ThereIsAFenceRoundTheSite()
+        {
+            yield return null;
+
+            GameObject? walls = GameObject.Find("Tilemap_Walls");
+            Assert.That(walls, Is.Not.Null, "nothing stops anyone walking off the site");
+
+            var collider = walls!.GetComponent<UnityEngine.Tilemaps.TilemapCollider2D>();
+            Assert.That(collider, Is.Not.Null, "the fence is a picture of a fence");
+
+            var composite = walls.GetComponent<CompositeCollider2D>();
+            Assert.That(composite, Is.Not.Null);
+            Assert.That(composite.shapeCount, Is.GreaterThan(0), "the fence has no shape in it");
         }
     }
 }

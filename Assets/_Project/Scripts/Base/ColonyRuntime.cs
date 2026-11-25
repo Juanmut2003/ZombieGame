@@ -5,6 +5,7 @@ using UnityEngine;
 using ZombieGame.Core;
 using ZombieGame.Core.Clock;
 using ZombieGame.Core.Config;
+using ZombieGame.Core.Roster;
 using ZombieGame.Economy;
 
 namespace ZombieGame.Base
@@ -77,9 +78,21 @@ namespace ZombieGame.Base
             }
             else
             {
-                foreach (string name in _founders)
+                // The first founder is the player, so a character made in the menu is the one
+                // the colony lists and assigns work to under the name they typed. Without a
+                // made character the scene's own name stands, which is what keeps the base
+                // openable on its own from the editor.
+                string? made = null;
+                if (GameServices.TryGet(out CharacterCreation? creation)
+                    && creation is { HasBuild: true })
                 {
-                    Colony.AddFounder(name);
+                    made = creation.Sheet.NameOr(string.Empty);
+                }
+
+                for (int i = 0; i < _founders.Length; i++)
+                {
+                    Colony.AddFounder(
+                        i == 0 && !string.IsNullOrEmpty(made) ? made! : _founders[i]);
                 }
             }
 

@@ -299,5 +299,65 @@ namespace ZombieGame.Editor.Scenes
 
             return preferred <= 0f ? 0f : preferred + (ButtonPadding * 2f);
         }
+
+        /// <summary>
+        /// Creates a box the player can type into, with a prompt showing while it is empty.
+        /// </summary>
+        /// <remarks>
+        /// The legacy <see cref="InputField"/> rather than TextMeshPro's, because everything
+        /// else on this canvas is a legacy <see cref="Text"/> drawn in the pack's pixel font,
+        /// and one field in a different text stack would be one field in a different game.
+        /// </remarks>
+        /// <param name="parent">What the field hangs under.</param>
+        /// <param name="name">Name of the field's object.</param>
+        /// <param name="prompt">What stands in the box while it is empty.</param>
+        /// <param name="anchoredPosition">Where the box sits.</param>
+        /// <param name="size">How big the box is.</param>
+        /// <param name="fontSize">Size of the typed text.</param>
+        /// <param name="background">The box behind the text.</param>
+        /// <param name="ink">Colour of the typed text.</param>
+        /// <param name="faded">Colour of the prompt.</param>
+        public static InputField CreateInput(
+            Transform parent,
+            string name,
+            string prompt,
+            Vector2 anchoredPosition,
+            Vector2 size,
+            int fontSize,
+            Color background,
+            Color ink,
+            Color faded)
+        {
+            var fieldObject = new GameObject(name, typeof(RectTransform));
+            fieldObject.transform.SetParent(parent, worldPositionStays: false);
+
+            var rect = (RectTransform)fieldObject.transform;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = anchoredPosition;
+            rect.sizeDelta = size;
+
+            Image box = fieldObject.AddComponent<Image>();
+            box.color = background;
+
+            Text placeholder = CreateLabel(
+                fieldObject.transform, $"{name} Prompt", prompt,
+                Vector2.zero, size, fontSize, faded);
+            placeholder.raycastTarget = false;
+
+            Text typed = CreateLabel(
+                fieldObject.transform, $"{name} Text", string.Empty,
+                Vector2.zero, size, fontSize, ink);
+            typed.raycastTarget = false;
+            typed.supportRichText = false;
+
+            InputField field = fieldObject.AddComponent<InputField>();
+            field.targetGraphic = box;
+            field.textComponent = typed;
+            field.placeholder = placeholder;
+            field.lineType = InputField.LineType.SingleLine;
+            return field;
+        }
     }
 }
