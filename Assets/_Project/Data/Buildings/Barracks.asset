@@ -18,8 +18,13 @@ MonoBehaviour:
   _cost:
   - _kind: 0
     _amount: 35
+  _needsALot: 1
+  _shape: 0
   _levels:
   - _sprite: {fileID: 21300000, guid: 53f30b95fc9be16488d124570d20712f, type: 3}
+    _hurtSprite: {fileID: 0}
+    _wreckedSprite: {fileID: 0}
+    _guardPost: 0
     _width: 3
     _height: 5
     _beds: 2
@@ -30,7 +35,11 @@ MonoBehaviour:
     _powerSupply: 0
     _fuelPerDay: 0
     _waterPerDay: 0
+    _hitPoints: 0
   - _sprite: {fileID: 21300000, guid: fcc192454f8c8ed488613a3b5e04d134, type: 3}
+    _hurtSprite: {fileID: 0}
+    _wreckedSprite: {fileID: 0}
+    _guardPost: 0
     _width: 4
     _height: 5
     _beds: 4
@@ -43,7 +52,11 @@ MonoBehaviour:
     _powerSupply: 0
     _fuelPerDay: 0
     _waterPerDay: 0
+    _hitPoints: 0
   - _sprite: {fileID: 21300000, guid: 1ee06f38223d7ac4198d589393f9f770, type: 3}
+    _hurtSprite: {fileID: 0}
+    _wreckedSprite: {fileID: 0}
+    _guardPost: 0
     _width: 4
     _height: 6
     _beds: 6
@@ -56,7 +69,11 @@ MonoBehaviour:
     _powerSupply: 0
     _fuelPerDay: 0
     _waterPerDay: 0
+    _hitPoints: 0
   - _sprite: {fileID: 21300000, guid: a5b17c13f9ab91241afdfaf625307c32, type: 3}
+    _hurtSprite: {fileID: 0}
+    _wreckedSprite: {fileID: 0}
+    _guardPost: 0
     _width: 5
     _height: 6
     _beds: 8
@@ -69,3 +86,4 @@ MonoBehaviour:
     _powerSupply: 0
     _fuelPerDay: 0
     _waterPerDay: 0
+    _hitPoints: 0

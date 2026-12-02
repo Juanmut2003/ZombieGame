@@ -13,5 +13,9 @@ MonoBehaviour:
   m_Name: Trait_PackRat
   m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.TraitDefinition
   _displayName: Pack Rat
-  _upside: Carries more than anybody should be able to.
-  _downside: Moves slower with a full pack, and will not leave anything behind.
+  _upside: You never walk past anything. Searching comes quickly to you.
+  _downside: And you never put any of it down. You are slower for the weight.
+  _boosts: 4
+  _boost: 0.15
+  _costs: 1
+  _cost: 0.1

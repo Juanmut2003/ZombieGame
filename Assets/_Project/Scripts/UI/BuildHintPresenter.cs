@@ -121,6 +121,8 @@ namespace ZombieGame.UI
             PlacementVerdict.OutsideTheSite => "OFF THE PLOT",
             PlacementVerdict.GroundIsBlocked => "GROUND IS NO GOOD",
             PlacementVerdict.SomethingIsThere => "SOMETHING IS THERE",
+            PlacementVerdict.NoLotHere => "PUT IT ON A BUILDING LOT",
+            PlacementVerdict.TooBigForTheLot => "TOO BIG FOR THE LOT",
             _ => "NOT ENOUGH IN THE STORES",
         };
     }

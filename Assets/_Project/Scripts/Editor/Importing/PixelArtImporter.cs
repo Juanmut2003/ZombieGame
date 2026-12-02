@@ -33,6 +33,9 @@ namespace ZombieGame.Editor.Importing
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.alphaIsTransparency = true;
 
+            // Off for everything that is only ever drawn, which is nearly everything.
+            importer.isReadable = PixelArtRules.NeedsReading(assetPath);
+
             // Full Rect keeps every sprite a plain quad. Tight meshes save a few pixels of overdraw
             // but shift the visible bounds per sprite, which breaks pixel-perfect alignment.
             TextureImporterSettings settings = new();

@@ -69,7 +69,7 @@ namespace ZombieGame.Editor.Scenes
         /// <param name="rows">How many lines the card can ever show.</param>
         /// <param name="fontSize">Size of a line's text. The heading is set two points larger.</param>
         public static TaskCardView CreateCard(
-            Canvas canvas,
+            Transform parent,
             string name,
             string heading,
             Vector2 corner,
@@ -80,7 +80,7 @@ namespace ZombieGame.Editor.Scenes
             int many = Mathf.Max(1, rows);
 
             var cardObject = new GameObject(name, typeof(RectTransform));
-            cardObject.transform.SetParent(canvas.transform, worldPositionStays: false);
+            cardObject.transform.SetParent(parent, worldPositionStays: false);
 
             var card = (RectTransform)cardObject.transform;
             card.anchorMin = new Vector2(0f, 1f);

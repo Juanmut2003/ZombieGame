@@ -29,7 +29,15 @@ namespace ZombieGame.Base
         [SerializeField]
         private ColonyRuntime? _colony;
 
-        [Tooltip("The zone the squad goes to.")]
+        [Tooltip("The night, so the squad cannot drive off while the wave is at the fence.")]
+        [SerializeField]
+        private NightWatch? _night;
+
+        [Tooltip("The map the squad picks a place on.")]
+        [SerializeField]
+        private string _mapScene = GameScenes.WorldMap;
+
+        [Tooltip("Where they go when there is no map to pick from.")]
         [SerializeField]
         private string _zoneScene = GameScenes.MissionTown;
 
@@ -41,13 +49,20 @@ namespace ZombieGame.Base
         {
             get
             {
+                if (IsNight)
+                {
+                    return false;
+                }
+
                 ColonyRun? run = Run;
                 return run is null || run.CanRaid;
             }
         }
 
         /// <summary>Why the squad cannot go, in the words the button shows. Empty when they can.</summary>
-        public string Why => CanGo ? string.Empty : "BACK TOMORROW";
+        public string Why => IsNight ? "NOT TONIGHT" : CanGo ? string.Empty : "BACK TOMORROW";
+
+        private bool IsNight => _night != null && _night.IsNight;
 
         /// <summary>
         /// Sends the squad out.
@@ -55,6 +70,14 @@ namespace ZombieGame.Base
         /// <returns>False when they have already been out today, or there is nowhere to go.</returns>
         public bool Go()
         {
+            // Checked here and not only on the button. The button is switched off with the rest
+            // of the day's HUD when a night starts, but this is public and the night is the one
+            // moment when driving away would unload the plot out from under a wave.
+            if (IsNight)
+            {
+                return false;
+            }
+
             if (_siteView == null)
             {
                 Debug.LogWarning("[Raid] no plot to come back to; the squad stays in.");
@@ -72,15 +95,36 @@ namespace ZombieGame.Base
             GameServices.TryGet(out Stockpile? stores);
             ColonyRun run = ColonyRuns.GetOrBegin(stores ?? new Stockpile());
 
-            if (!run.TrySpendTheDaysRaid())
+            if (!run.CanRaid)
             {
                 return false;
             }
 
+            // Written down before the plot unloads, and before anything is spent: looking at
+            // the map costs nothing, and the player may well come straight back. What the day
+            // costs is settled where the squad actually leaves, on the map.
             run.Capture(
                 _siteView.Site,
                 _colony == null ? null : _colony.Colony,
                 _colony == null ? run.DaysLived : _colony.DaysLived);
+
+            // And kept, because the plot is about to unload. A squad that drives out and a
+            // player who closes the game on the world map should come back to the same colony.
+            ColonySaves.Keep();
+
+            if (loader.Load(_mapScene))
+            {
+                return true;
+            }
+
+            // No map in this build: the old straight road out, so a base opened on its own is
+            // still playable rather than a button that does nothing.
+            Debug.LogWarning($"[Raid] no '{_mapScene}' to pick from; driving straight out.");
+
+            if (!run.TrySpendTheDaysRaid())
+            {
+                return false;
+            }
 
             if (!GameServices.TryGet(out RaidTrip? trip) || trip is null)
             {

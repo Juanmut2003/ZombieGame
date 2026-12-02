@@ -127,6 +127,15 @@ namespace ZombieGame.Editor.Scenes
             text.alignment = alignment;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             text.verticalOverflow = VerticalWrapMode.Overflow;
+
+            // A label is not a control. Taking clicks was Unity's default rather than anybody's
+            // decision, and in the base it cost a quarter of the plot: the colony roster is a
+            // 470 by 200 box of mostly empty air in the top right, and while the pointer was
+            // anywhere inside it the plot was told the mouse was on the HUD. The ghost reads the
+            // ground under the cursor and so still showed green, and the click went nowhere.
+            // Anything that really is pressable says so itself — a button has its own
+            // background, and the task card has its sheet of paper.
+            text.raycastTarget = false;
             return text;
         }
 

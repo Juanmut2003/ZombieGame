@@ -1,5 +1,6 @@
 #nullable enable
 using ZombieGame.Core;
+using ZombieGame.Core.Saving;
 using ZombieGame.Economy;
 
 namespace ZombieGame.Base
@@ -64,9 +65,24 @@ namespace ZombieGame.Base
         /// </remarks>
         private static ColonyRun Begin(ColonyLedger ledger)
         {
+            ColonyRun? previous = Current;
+
             var run = new ColonyRun(ledger);
             GameServices.Replace(ledger);
             GameServices.Replace(run);
+
+            // The run is what a save file is mostly made of, so it joins the save system here,
+            // where runs are made. The old one is taken off first: two runs would both claim
+            // the same key, and the save system refuses that rather than guessing which won.
+            if (GameServices.TryGet(out SaveSystem? saves) && saves is not null)
+            {
+                if (previous is not null)
+                {
+                    saves.Unregister(previous);
+                }
+
+                saves.Register(run);
+            }
 
             // Empty until the squad goes out. Registered now so that a zone can report in
             // without wondering whether anybody asked it to, and so that a run started twice

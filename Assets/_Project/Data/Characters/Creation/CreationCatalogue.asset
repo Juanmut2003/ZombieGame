@@ -18,11 +18,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: c72c7977330b9d34e98b6acd194c06c3, type: 2}
   - {fileID: 11400000, guid: 14ca34caf98988c419795090745653eb, type: 2}
   - {fileID: 11400000, guid: 6003d0dee876cf541b9dafcda74f2d13, type: 2}
-  - {fileID: 11400000, guid: 4edad9387aac5e84489c96d547aec04e, type: 2}
-  - {fileID: 11400000, guid: 4acda09328fbfbe4abfa05a0a70c362d, type: 2}
+  - {fileID: 11400000, guid: d9a86791b7efef54d8afbc5a67c9b1e0, type: 2}
+  - {fileID: 11400000, guid: a2ad422ce78917e479efbf25f0aafaee, type: 2}
   _backgrounds:
   - {fileID: 11400000, guid: 41093e87301f3a441bbe9c1643a6887e, type: 2}
   - {fileID: 11400000, guid: d8f2b8dcdf7387341836182fad75e7f4, type: 2}
   - {fileID: 11400000, guid: d35a93bfe6c609c43b8ef03316ab809e, type: 2}
   - {fileID: 11400000, guid: 4241434bce25d5f409f854c96e3793ee, type: 2}
   - {fileID: 11400000, guid: 8e625ce2a106cc14aa0469526c74e295, type: 2}
+  _curve: {fileID: 11400000, guid: e74c737ee9cc7e8428e5d3168225a7bf, type: 2}

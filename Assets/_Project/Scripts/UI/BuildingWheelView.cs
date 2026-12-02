@@ -159,7 +159,12 @@ namespace ZombieGame.UI
             _plate.text = BuildingMenu.Headline(_siteView.Site, id);
 
             IReadOnlyList<BuildingChoice> choices = BuildingMenu.Describe(
-                _siteView.Site, id, _actions.People, _stores, _actions.RefundShare);
+                _siteView.Site,
+                id,
+                _actions.People,
+                _stores,
+                _actions.RefundShare,
+                _actions.MendRate);
 
             for (int i = 0; i < _titles.Count; i++)
             {

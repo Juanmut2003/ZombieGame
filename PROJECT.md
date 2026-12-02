@@ -54,6 +54,31 @@ The player creates one **Main Character (MC)**:
 - One **Trait** pick from a list (positive + negative pairs, e.g. *Light Sleeper*, *Iron Stomach*,
   *Hemophobia*, *Pack Rat*).
 
+**What the six attributes do.** Each drives one or two *knacks*, and a knack is a multiplier on a
+number a system already had. A character of entirely ordinary attributes multiplies everything by
+one and plays exactly as the game is balanced, which is what lets every system apply this without
+being retuned around it.
+
+| Attribute | Drives |
+|-----------|--------|
+| Strength | How hard a melee swing lands |
+| Agility | Walking and running speed |
+| Endurance | How much stamina there is, and how fast it comes back |
+| Perception | How fast a container is searched |
+| Intellect | *Nothing yet* — crafting and engineering are later milestones |
+| Charisma | *Nothing yet* — trade and reputation arrive with the factions |
+
+A knack is added here only once a system actually reads it; a list of fine-sounding aptitudes that
+nothing asks about is the same empty promise as an attribute nothing reads. The two idle attributes
+are **labelled as such in the creator**, because a player spending points on Charisma while the
+other four visibly do something has been misled by the screen.
+
+Attributes are only half of it. A **trait** lifts one knack and drags another — never the same one,
+or it would cancel out — and both halves land inside the same clamp, so no combination pushes a
+character past what the game was balanced to survive. A **background** reaches the game through the
+lean it puts on the six numbers; its named passive in §3.2 is a separate thing and is not wired yet.
+What a point is worth lives in an `AptitudeCurve` asset, never in C#.
+
 ### 3.2 The five backgrounds
 Picked at creation, mutually exclusive. Each gives: starting skills, starting gear, a unique passive,
 a unique starting contact/faction standing, and a flavoured opening mission variant.
@@ -111,8 +136,12 @@ Claiming a site requires a **Claim Mission** (clear it out, sometimes contest a 
 fuel and crate space; buildings don't move, materials are partially refunded (60%). Old bases can be
 kept as **outposts** (small passive income/storage, must be garrisoned, can be lost).
 
-### 4.2 Base building (free placement)
-A claimed site is a grid-based editable space. Buildings are placed freely on buildable tiles.
+### 4.2 Base building (building lots)
+A claimed site is a grid of cells, **all of which can be built on** except ground the site bars —
+the road the wave arrives on, and whatever else a given site declares impassable. Marked out on
+that ground is a fixed number of **building lots**. The four main buildings and the two support
+structures go on a lot and nowhere else; walls, gates and towers go anywhere else that is free.
+See 4.2.6 for why, and for what that means on the first site.
 
 **Building categories:**
 
@@ -218,13 +247,14 @@ are expected to keep.
 **How much ground a level takes.** The panels are drawn bigger at every level, and the footprints
 follow them. For the four main buildings: **L1 3x5, L2 4x5, L3 4x6, L4 5x6 cells.** The two
 support structures are drawn to their own proportions — the generator **2x2, 3x3, 4x4, 5x4** and
-the well **2x3, 3x4, 4x5, 5x5**. An upgrade therefore needs free ground
-beside and above the building — a barracks hemmed in on all four sides cannot be upgraded until
-something next to it moves. That is deliberate: on a small plot, where things are put down is a
-decision that is still being paid for twenty levels later.
+the well **2x3, 3x4, 4x5, 5x5**.
 
-A Tier-1 plot of 14x8 holds four level-1 buildings side by side and almost nothing else. Upgrading
-all four is impossible there, which is one of the reasons to go looking for a Tier-2 site.
+A building grows **inside its lot** (4.2.6), which is as big as the largest top level: 5x6. A level-1
+building therefore stands in the middle of its lot with ground to spare all round it, and each level
+eats into that margin until a level-4 building fills the lot exactly. Nothing an upgrade needs can
+be taken away by a neighbour, because a lot belongs to one building for as long as it stands there.
+What the player is choosing when they put something down is **which of the few lots it gets**, not
+how tightly the plot is packed.
 
 **Residents are capped by barracks, not by the site.** The number of people who can live at a base
 is the sum of the bed capacity of every barracks standing on it — 2 at level 1, rising to 8 at
@@ -282,6 +312,129 @@ a broken menu rather than as an answer.
 The keys `G` and `X` still improve and tear down for anyone who has learnt them; the ring is how
 the rest of it is found at all. Nothing on the plot acts on a click that landed on the HUD, so
 pressing a slice never also puts a building down behind it.
+
+#### 4.2.4 Defence structures
+
+The defence list above is the shopping list; this is what the first three of them actually are.
+They are the reason base layout is a decision rather than a tidiness exercise: §6 says the wave
+paths toward the loudest point and that smart layouts funnel them into kill zones, and without
+something solid to funnel them with, every plot plays the same.
+
+They are **not** the four main buildings and do not follow 4.2.1. A wall is one cell, bought and
+torn down one cell at a time, and it has no workers, no posts and no rooms. What it has instead is
+**hit points**: a wall is the one thing on the plot the wave stops to chew through, which is what
+buys the defenders their time.
+
+| Structure | Cells | Materials | Hit points | What it does |
+|-----------|-------|-----------|------------|--------------|
+| **Wooden fence** | 1×1 | 8 | 60 | Blocks. Cheap enough to ring a plot on day two, weak enough that it will not hold a late wave |
+| **Metal fence** | 1×1 | 20 | 180 | Blocks. The upgrade a colony that survived its first bad night builds |
+| **Gate** | 1×1 | 12 | 90 | Blocks the wave, lets the colony through. Without it a ringed plot locks its own people out |
+| **Watchtower** | 2×2 | 45 | 150 | One guard post. Whoever is posted there fights the wave on their own |
+
+- **A wall is torn down by the wave, not destroyed outright.** Zombies that reach one and cannot
+  get round it attack it; at zero hit points that cell is rubble and the gap is open. Damage
+  **persists into the next day** — a fence that held last night at a quarter of its hit points is
+  still at a quarter this morning, and repairing it costs materials. A wall that healed overnight
+  would make the first night the only one that mattered.
+- **Walls do not make a plot safe, they make it slow.** There is no victory in sealing the ring:
+  the wave still arrives, and what the player buys is the seconds to meet it where they choose.
+- **The gate is the colony's door, not a weak point by design.** It blocks the wave exactly as a
+  fence does; it exists because a sealed ring would otherwise trap the squad inside.
+- **The watchtower is the only defence structure with a worker**, and that is what makes guards
+  possible at all: a guard is somebody assigned to a tower, the same way a farmhand is somebody
+  assigned to a farm. No new job system, no second way of putting people to work.
+- **What a guard does.** They have to be *on* the tower: a survivor still crossing the plot
+  towards their post is a survivor in the open, and a tower whose guard shot just as well from
+  the ground beside it would be a tower nobody paid for. Once up there they fire at the nearest
+  of the wave within their gun's reach, at a rhythm of their own that is far slower than the
+  player's trigger finger — picking targets in the dark, not holding a button down. The round is
+  the same round the MC fires: same travel, same damage, and **as loud**, so a manned tower is
+  also a reason for the wave to come to it.
+- **Ammunition is not counted yet**, because the colony has no ammunition to count until
+  crafting and stores carry it (4.3). A guard shoots as long as there is something to shoot at.
+  This is the one number in the tower that will change when it does.
+
+Spike traps, noise traps, floodlights, sandbag positions and auto-turrets stay on the list above
+and are not built yet.
+
+**Art:** the watchtower is drawn — a three-quarter view of a timber tower, standing, chewed and
+collapsed, so damage shows as splintered boards rather than only as a tint. The fences and the
+gate have no drawings of their own yet (see the note in 4.2 about storage and defence
+structures). They are built with generated placeholders until real sheets exist, and the sheet a
+fence eventually gets is one 64×64 cell drawn to tile left-to-right with its neighbours.
+
+#### 4.2.5 Picking what to build
+
+A **hammer button down the right edge of the screen** is how building starts. Pressing it opens a
+**build bar along the bottom of the screen**: one slot per thing the colony can put up, each
+showing the picture of it, its name and its price. Pressing a slot takes that building in hand —
+the ghost follows the mouse from there, exactly as before — and pressing the lit slot again puts
+it down. Closing the bar drops whatever was in hand, so leaving build mode cannot leave a ghost
+stuck to the cursor.
+
+A slot the colony cannot pay for is dimmed **and still shows the price**, for the same reason a
+greyed ring slice still says why: a slot that goes blank reads as a broken menu, while a slot that
+says `8 SALV` next to an empty store says what to go and get.
+
+The hammer is a button and not a key because building is the one thing a new player has to find
+without being told. `B` opens and closes the bar as well, and the number keys still reach the
+first six slots, for anyone who has learnt them. `Tab` is the colony's roster and has nothing to
+do with building.
+
+The bar is part of the daytime HUD: it goes away with everything else when the night starts
+(§4.6), because nothing goes up while they are coming up the road.
+
+#### 4.2.6 Building lots
+
+**The site is the whole piece of country, and all of it can be built on.** Everything inside the
+site's boundary — the paving, the grass, the ground between the trees, the gap between two houses
+in a village site — is ground the player may put something on. The only ground that is barred is
+**the road the wave walks in on**, and anything a later site declares impassable in the same way
+(a river, a collapsed building, rock). A site that offered a neat rectangle of buildable yard with
+scenery around it would be a site where the surroundings are a picture; the point of claiming a
+place is that the place is *yours to use*, walls across the lane between two houses included.
+
+What the site then marks out on that ground is a fixed number of **lots**: rectangles of cells,
+each of which holds **one of the four main buildings** (4.2.1). A main building cannot be put
+anywhere else, and nothing else may be built inside a lot.
+
+**Every lot is the same size: 5x6 cells** — the top level of the four main buildings (4.2.1). A
+building stands **centred in its lot** and grows outward from the centre as it is improved, so a
+level-1 farm at 3x5 sits in the middle with a cell of margin, and a level-4 farm at 5x6 fills the
+lot exactly. The generator and the well never reach 5x6 and so never fill their lot; that is a
+look, not a loss.
+
+Three things follow, and all three are the point:
+
+- **An upgrade can never be blocked by a neighbour.** The ground a building will need at level 4 is
+  reserved from the moment it goes up. A barracks hemmed in on four sides was a trap that the player
+  could only discover twenty levels later.
+- **The decision moves from packing to choosing.** With five lots and six things worth building, the
+  question is which one the colony does without, which is a question about the colony rather than
+  about rectangles.
+- **A base reads at a glance.** Lots are the same size and laid out in rows, so a half-built colony
+  looks like a half-built colony rather than like a yard somebody dropped sheds in.
+
+**Showing them.** While the hammer is pressed and the build shelf is open (4.2.5), every free lot is
+drawn on the ground as a **green plus in its middle inside a green outline** — the outline is exactly
+the cells the building would stand on, so the player sees the room before they spend anything. The
+lot under the pointer is drawn brighter than the rest. Lots with something on them are not drawn at
+all: a plus over a standing barracks would read as an invitation to put another one there.
+
+**What is placed freely.** The defence structures of 4.2.4 — fences, gates, the watchtower — go on
+**any free cell of the site that is not part of a lot and not barred ground**. That is most of the
+site: out among the trees, along the fence line, across the mouth of the drive, anywhere the player
+thinks the wave will come. A ring of fencing has to be a continuous line, and a line made of fixed
+single lots would be a ring full of holes. Keeping them out of the lots is the other half of the
+same rule: a fence built across a lot would wall in the ground a building needs to grow into.
+
+**The first site, as it is laid out.** The tier-one site is a fenced field with a road along its
+front. The paving in the middle carries the six lots; everything else inside the fence is open
+ground — grass, scrub and trees — and all of it is buildable. The road, the drive up to the
+forecourt and the forecourt itself are the barred ground, because that is where the night walks
+in. Walling the drive is allowed and does not end the night: the wave chews through walls (4.2.4),
+so sealing the way in buys time and costs materials, which is the trade the whole layer is about.
 
 ### 4.3 Colony systems
 
@@ -525,17 +678,50 @@ Base Noise = Σ building noise (running generators, workshops, radio tower, floo
 
 ## 7. World map & travel
 
-- A **strategic map of Europe** (stylised, hand-drawn pixel), divided into **regions** (e.g. North
-  German Plain, Ruhr Valley, Alpine Corridor, Benelux Ports, Czech Borderlands, French Farmland,
-  Baltic Coast). Regions unlock progressively by distance, fuel capacity, faction access and story
-  beats.
-- The player selects a **node** (town, factory, hospital, farm, military checkpoint, faction camp) and
-  travels there. Travel consumes **time, fuel, food and vehicle condition**, and rolls
+- A **strategic map of Europe** (stylised, hand-drawn pixel), painted from real coastlines and
+  divided into **five regions**: Central Europe (outbreak ground, where the colony starts),
+  the British Isles (quarantine island), Scandinavia (cold refuge), the Iberian Peninsula (quiet
+  corner) and Eastern Europe (military zone). Each carries a danger rating of 1–5 that the map
+  shows before the squad commits. Regions unlock progressively by distance, fuel capacity, faction
+  access and story beats. Finer areas — the Ruhr, the Benelux ports, the Czech borderlands — are
+  sub-areas inside those five, not regions of their own.
+- **A place on the map is a real place.** Every node stores a longitude and latitude, and both
+  its pin and its distance come out of those through one projection — the same one the picture was
+  painted with. Nothing is positioned by eye and no distance is typed in, so the map and the panel
+  can never disagree about how far away something is. Distances are straight-line km times one
+  road factor, because there is no road network to route along and a made-up route is worse than
+  an honest estimate.
+- **Fuel in the yard is jerrycans, not litres.** A van drinking twenty litres per hundred km burns
+  one can over the same ground, which is why a colony holding twenty of them is holding two or
+  three trips.
+- **The map is read in two steps, and the continent carries no place pins.** Europe is drawn at
+  roughly fifteen km to the pixel, so every town a colony can actually reach lands on the same
+  handful of pixels and their names pile into one smear. The map of Europe is therefore for
+  choosing a **region** and nothing else. Going into a region shows the same painted map
+  magnified by a whole number and framed on that region, with only its own places pinned on it.
+  Whole numbers only: at two and a half times, a painted pixel becomes two pixels in one place
+  and three in the next, and the coastline grows a stagger nobody drew. Each region's frame is
+  drawn around the places in it rather than around its coastline — a view of all of Eastern
+  Europe is mostly empty steppe with two pins in the corner.
+- The player selects a **node** (town, factory, hospital, farm, military checkpoint, faction camp)
+  inside a region and travels there. Travel consumes **time, fuel, food and vehicle condition**, and rolls
   **road events** (ambush, blocked road, stranded survivor, broken bridge, trader convoy) resolved
   with a short choice screen or by dropping into a small combat zone.
 - Arriving loads a **handcrafted-template + procedurally-dressed zone** that is fully playable
   top-down. Zones are persistent per node: loot depletes and slowly respawns, cleared areas stay
   cleared for a while, and the player's changes (opened doors, broken walls) persist for a few weeks.
+- **A zone is drawn as text** and dressed by the builder — the legend is `Docs/Making-maps.md`.
+  What the drawing says is what the place *is* (brick or timber, roadway or crossing, a gate in
+  that fence, bins in that alley); what it looks like in detail — which window, which bush, which
+  patch of cracked tarmac — is the builder's, picked per cell so that no two cells of the same
+  kind repeat. The division matters: a map is a decision about a place, not a mosaic to lay by
+  hand, and every hour spent choosing tiles is an hour not spent on where the loot is. The same
+  division decides what gets a character at all: a kerb along a street and the ridge of a roof
+  follow from the shape of what was drawn, so the builder works them out rather than asking for
+  four characters that each mean the same edge turned a different way.
+- Looking at the map is free; the day's trip and the fuel are spent when the squad actually
+  drives out, and the price shown always includes the drive home. A place that can be reached
+  but not returned from is a trap, not a decision.
 - **Vehicles**: van, pickup, armoured bus (late). Stats: fuel efficiency, cargo slots, passenger
   seats, durability, noise. Repairable and upgradable at the workshop. Losing a vehicle on the road
   means a long, dangerous walk home.

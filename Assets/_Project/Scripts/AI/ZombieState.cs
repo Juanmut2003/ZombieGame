@@ -82,6 +82,19 @@ namespace ZombieGame.AI
         public bool SeesTarget;
 
         /// <summary>
+        /// Who this one is hunting, as the caller numbers people. Zero means the horde's single
+        /// target, which is how every zone works and what the field is left at there.
+        /// </summary>
+        /// <remarks>
+        /// Per zombie because a base at night has several people on the plot and a wave that
+        /// agreed on one of them would file past everybody else to reach them.
+        /// </remarks>
+        public int Quarry;
+
+        /// <summary>Where that one was when it was last seen. Only read while Quarry is set.</summary>
+        public Vector2 QuarryAt;
+
+        /// <summary>
         /// Seconds left before it can bite again. Zero means it is ready.
         /// </summary>
         /// <remarks>
@@ -119,5 +132,20 @@ namespace ZombieGame.AI
         /// change, which at this scale would show up as a gait that slowly stops moving.
         /// </remarks>
         public float Walked;
+
+        /// <summary>
+        /// True when its last step was refused by something solid.
+        /// </summary>
+        /// <remarks>
+        /// The horde knows what is solid and nothing else about it: a wall map answers yes or
+        /// no and has no idea whether the cell it said yes about is rock, a barracks or a fence
+        /// with eleven hit points left. So the manager records only that a step was refused and
+        /// where, and whoever owns the walls decides whether something there can be chewed
+        /// through. That is also what keeps a base out of the AI assembly.
+        /// </remarks>
+        public bool Blocked;
+
+        /// <summary>The spot it walked into, when <see cref="Blocked"/> is true.</summary>
+        public Vector2 BlockedAt;
     }
 }

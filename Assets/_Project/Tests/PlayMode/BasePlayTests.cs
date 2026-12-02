@@ -55,6 +55,21 @@ namespace ZombieGame.Tests.PlayMode
 
         private BuildingDefinition Armory() => OfCategory(BuildingCategory.Armory);
 
+        /// <summary>Something placed freely: a fence, which goes anywhere off the lots.</summary>
+        private BuildingDefinition Fence()
+        {
+            foreach (BuildingDefinition building in _placer.Catalogue)
+            {
+                if (building != null && !building.NeedsALot)
+                {
+                    return building;
+                }
+            }
+
+            Assert.Fail("the catalogue has nothing that can be placed freely");
+            return null!;
+        }
+
         [UnityTest]
         public IEnumerator ThePlotIsThereAndAnyoneCanAskForIt()
         {
@@ -75,10 +90,134 @@ namespace ZombieGame.Tests.PlayMode
         {
             Assert.That(GameServices.TryGet(out BuildSite? site), Is.True);
 
-            // The way in. Laid out as blocked in the builder and drawn as road, so this is the
-            // one place on the plot where the ground itself refuses.
-            Assert.That(site!.IsBlocked(0, 0), Is.True, "the forecourt was never marked");
-            Assert.That(site.IsBlocked(7, 4), Is.False, "the middle of the plot is barred");
+            // Asked in world coordinates, because that is where the road is: the site now
+            // reaches out to the fence and its cell numbering starts well outside the paving.
+            Assert.That(Barred(site!, 0f, 0f), Is.True, "the forecourt was never marked");
+            Assert.That(Barred(site!, 7f, 4f), Is.False, "the middle of the plot is barred");
+
+            // The street along the front, which is where the night walks in from.
+            Assert.That(Barred(site!, 1f, -4f), Is.True, "the road is buildable");
+
+            // And the grass out by the trees, which used not to be ground at all.
+            Assert.That(Barred(site!, -14f, 9f), Is.False, "the grass is barred");
+
+            yield return null;
+        }
+
+        /// <summary>Whether the ground under a world point is barred.</summary>
+        private static bool Barred(BuildSite site, float x, float y)
+        {
+            Vector2Int cell = site.CellAt(new Vector2(x, y));
+            return site.IsBlocked(cell.x, cell.y);
+        }
+
+        /// <remarks>
+        /// PROJECT.md 4.2.6. The point of a site is the country it is on. A fence that can only
+        /// be put down on the paving cannot close the gap between two buildings, which is the
+        /// one thing a player wants a fence for.
+        /// </remarks>
+        [UnityTest]
+        public IEnumerator EverythingInsideTheFenceCanBeBuiltOnExceptTheRoad()
+        {
+            _placer.Hold(Fence());
+
+            Assert.That(
+                _placer.PlaceAt(new Vector2(-14f, 9f)),
+                Is.True,
+                "out on the grass, which is most of the site");
+
+            Assert.That(
+                _placer.PlaceAt(new Vector2(24f, 3f)),
+                Is.True,
+                "off the other end of the paving");
+
+            Assert.That(_placer.PlaceAt(new Vector2(1f, -4f)), Is.False, "the road");
+            Assert.That(_placer.LastVerdict, Is.EqualTo(PlacementVerdict.GroundIsBlocked));
+
+            yield return null;
+        }
+
+        /// <remarks>
+        /// PROJECT.md 4.2.4. A tower with nobody on it is quiet, which is also exactly what a
+        /// tower whose guards were never wired into the scene looks like. This is the only
+        /// place that difference shows before a night starts.
+        /// </remarks>
+        [UnityTest]
+        public IEnumerator TheTowersHaveSomebodyToDoTheShooting()
+        {
+            GameObject? guardObject = GameObject.Find("Tower Guards");
+            Assert.That(guardObject, Is.Not.Null, "nobody mans the towers");
+
+            var guards = guardObject!.GetComponent<TowerGuards>();
+            Assert.That(guards, Is.Not.Null);
+            Assert.That(guards.Reach, Is.GreaterThan(0f), "the guards were given no gun");
+            Assert.That(guards.OnDuty, Is.Zero, "a new plot has no tower to stand on");
+
+            // Their rounds need somewhere to fly. The MC's pistol has been in the belt since the
+            // night was built and had nothing to fire into either.
+            Assert.That(
+                GameObject.Find("Projectiles"),
+                Is.Not.Null,
+                "the plot has no projectile runner; every shot on it goes nowhere");
+
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator ThePlotIsLaidOutInLots()
+        {
+            Assert.That(GameServices.TryGet(out BuildSite? site), Is.True);
+
+            // Six, which is one more than the colony needs to run everything it can build.
+            Assert.That(site!.Lots.Count, Is.EqualTo(6), "the plot has lost a lot");
+
+            foreach (BuildLot lot in site.Lots)
+            {
+                Assert.That(
+                    lot.Fits(new BuildingFootprint(5, 6)),
+                    Is.True,
+                    $"lot {lot.Number} cannot hold a level-four building");
+
+                Assert.That(site.StandingOn(lot.Number), Is.Zero, "a new plot is an empty plot");
+            }
+
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TheLotsAreDrawnOnlyWhileTheHammerIsPressed()
+        {
+            BuildLotOverlay? overlay = Object.FindAnyObjectByType<BuildLotOverlay>();
+            Assert.That(overlay, Is.Not.Null, "nothing draws the lots");
+            Assert.That(overlay!.Count, Is.EqualTo(6), "a lot has nothing drawn for it");
+            Assert.That(overlay.IsShowing, Is.False, "a colony does not start in build mode");
+
+            _placer.Planning = true;
+            yield return null;
+            Assert.That(overlay.IsShowing, Is.True);
+
+            _placer.Planning = false;
+            yield return null;
+            Assert.That(overlay.IsShowing, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator NothingWrittenOnTheHudSwallowsAClick()
+        {
+            // The plot acts on a click only when the pointer is not over the HUD, and Unity
+            // counts a label as HUD: the colony roster is a 470 by 200 box with four short lines
+            // in it, and every click in the quarter of the screen around them went to the text
+            // instead of to the ground, while the ghost under the cursor still showed green.
+            // Checked across the whole scene rather than on the one label that caused it,
+            // because the next one somebody adds will do it again.
+            foreach (UnityEngine.UI.Text label in
+                     Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsInactive.Include))
+            {
+                Assert.That(
+                    label.raycastTarget,
+                    Is.False,
+                    $"'{label.name}' takes clicks that were meant for the plot");
+            }
 
             yield return null;
         }
@@ -86,9 +225,11 @@ namespace ZombieGame.Tests.PlayMode
         [UnityTest]
         public IEnumerator EveryBuildingIsOnTheShelf()
         {
-            // The four buildings of PROJECT.md 4.2 plus the generator and the well, which the
-            // colony cannot run without.
-            Assert.That(_placer.Catalogue.Length, Is.EqualTo(6), "the build catalogue is short");
+            // The four buildings of PROJECT.md 4.2, the generator and the well the colony cannot
+            // run without, and the four defence structures of 4.2.4. Counted rather than listed
+            // because every one of them is a slot of the build shelf, and a catalogue that has
+            // quietly lost one is a shelf with a hole in it.
+            Assert.That(_placer.Catalogue.Length, Is.EqualTo(10), "the build catalogue is short");
 
             foreach (BuildingDefinition building in _placer.Catalogue)
             {
@@ -125,11 +266,11 @@ namespace ZombieGame.Tests.PlayMode
         {
             _placer.Hold(Armory());
 
-            // Overlapping the blocked strip by part of itself, which is the case a corner-only
-            // check would wave through. The corner lands on 0,0 and the building reaches up
-            // and across from there, over the forecourt.
-            Assert.That(_placer.PlaceAt(new Vector2(1f, 2f)), Is.False);
-            Assert.That(_placer.LastVerdict, Is.EqualTo(PlacementVerdict.GroundIsBlocked));
+            // The forecourt is the way in and no lot is marked on it, so there is nowhere there
+            // for a building to go. PROJECT.md 4.2.6: the ground being good is no longer the
+            // question — a building goes on a lot or nowhere.
+            Assert.That(_placer.PlaceAt(new Vector2(1f, 0f)), Is.False);
+            Assert.That(_placer.LastVerdict, Is.EqualTo(PlacementVerdict.NoLotHere));
 
             yield return null;
         }
@@ -248,8 +389,8 @@ namespace ZombieGame.Tests.PlayMode
             _placer.Hold(Armory());
             int before = stores!.AmountOf(ResourceKind.Materials);
 
-            // Straight onto the blocked forecourt.
-            Assert.That(_placer.PlaceAt(new Vector2(1f, 2f)), Is.False);
+            // Straight onto the path by the forecourt, where no lot is marked.
+            Assert.That(_placer.PlaceAt(new Vector2(1f, 0f)), Is.False);
             yield return null;
 
             Assert.That(
@@ -1115,14 +1256,20 @@ namespace ZombieGame.Tests.PlayMode
             ZombieGame.AI.ZombieManager horde = TheHorde().Manager;
             Assert.That(horde.Count, Is.GreaterThan(0));
 
-            // Below the plot, where the road is. A wave that appears among the buildings is a
-            // cheat however loud the colony has been.
+            // Every one of them on the road, which is the one piece of the site nothing can be
+            // built on and the reason it is barred. A wave that appears among the buildings is
+            // a cheat however loud the colony has been — and now that the rest of the site is
+            // buildable, one that appears beside the drive could be a wave inside a fence.
+            // Asked of the ground rather than of a line across the map: the site reaches out to
+            // the fence, so "below the plot" would pass for a zombie standing in the trees.
+            BuildSite site = _placer.Site!;
             for (int i = 0; i < horde.Count; i++)
             {
+                Vector2 at = horde.Get(i).Position;
                 Assert.That(
-                    horde.Get(i).Position.y,
-                    Is.LessThan(_placer.Site!.Origin.y),
-                    "a zombie started the night standing on the plot");
+                    Barred(site, at.x, at.y),
+                    Is.True,
+                    $"a zombie started the night off the road, at {at}");
             }
 
             HoldThePlot();
@@ -1320,7 +1467,7 @@ namespace ZombieGame.Tests.PlayMode
             Assert.That(presenter.ListText, Does.Contain("WORK"));
             Assert.That(presenter.ListText, Does.Contain("["), "nothing can be ticked off");
             Assert.That(presenter.RaidOffered, Is.True, "the raid button is dead on day one");
-            Assert.That(presenter.RaidLabelText, Is.EqualTo("RAID TOWN"));
+            Assert.That(presenter.RaidLabelText, Is.EqualTo("HIT THE ROAD"));
         }
 
         [UnityTest]

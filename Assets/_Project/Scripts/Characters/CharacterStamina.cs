@@ -4,6 +4,7 @@ using ZombieGame.Combat;
 using ZombieGame.Core;
 using ZombieGame.Core.Config;
 using ZombieGame.Core.Events;
+using ZombieGame.Core.Roster;
 
 namespace ZombieGame.Characters
 {
@@ -46,10 +47,17 @@ namespace ZombieGame.Characters
                 _balance = BalanceConfig.CreateDefault();
             }
 
+            // Endurance is spent here, on both halves of it: how much wind the character has
+            // and how fast they get it back. The pause before it starts coming back is left
+            // alone — that one is a rule of the combat system rather than a quality of a
+            // person, and shortening it for a strong character would quietly remove the reason
+            // sprinting in taps is not better than sprinting.
+            Aptitude aptitude = PlayerAptitude.For(gameObject);
+
             _stamina = new Stamina(
                 new StaminaSettings(
-                    _balance.StaminaMax,
-                    _balance.StaminaRegenPerSecond,
+                    _balance.StaminaMax * aptitude.StaminaPool,
+                    _balance.StaminaRegenPerSecond * aptitude.StaminaRecovery,
                     _balance.StaminaRegenDelay));
 
             _ownerId = ActorIds.Next();

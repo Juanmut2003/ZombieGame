@@ -40,6 +40,7 @@ namespace ZombieGame.Editor.Scenes
             BuildBoot();
             BuildMainMenu();
             BaseSceneBuilder.Build();
+            WorldMapSceneBuilder.Build();
             SandboxSceneBuilder.Build();
             MissionSceneBuilder.Build();
             RegisterInBuildSettings();
@@ -64,6 +65,8 @@ namespace ZombieGame.Editor.Scenes
                 // wired the same way the inspector would do it.
                 var serialized = new SerializedObject(bootstrap);
                 serialized.FindProperty("_balance").objectReferenceValue = balance;
+                serialized.FindProperty("_creationCatalogue").objectReferenceValue =
+                    CreationLibrary.Build();
                 serialized.FindProperty("_firstScene").stringValue = GameScenes.MainMenu;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             });
@@ -237,6 +240,13 @@ namespace ZombieGame.Editor.Scenes
                 new Vector2(280f, 24f), 16, Ink);
             points.raycastTarget = false;
 
+            // Under the six numbers and across the screen: what the whole sheet is worth, so
+            // the player can see a point move something before they commit to it.
+            Text effects = UiSceneParts.CreateLabel(
+                root, "Effects", string.Empty, new Vector2(0f, -126f),
+                new Vector2(900f, 20f), 11, Muted);
+            effects.raycastTarget = false;
+
             PickerRow trait = CreatePicker(root, "Trait", "TRAIT", new Vector2(300f, 128f));
             PickerRow background = CreatePicker(
                 root, "Background", "BACKGROUND", new Vector2(300f, -8f));
@@ -286,6 +296,7 @@ namespace ZombieGame.Editor.Scenes
 
             serialized.FindProperty("_name").objectReferenceValue = nameField;
             serialized.FindProperty("_points").objectReferenceValue = points;
+            serialized.FindProperty("_effects").objectReferenceValue = effects;
             serialized.FindProperty("_trait").objectReferenceValue = trait;
             serialized.FindProperty("_background").objectReferenceValue = background;
             serialized.FindProperty("_surprise").objectReferenceValue = surprise;
@@ -341,6 +352,12 @@ namespace ZombieGame.Editor.Scenes
                     }
 
                     points.text = $"POINTS LEFT  {rules.Left(opening)}";
+
+                    // The same line the presenter writes at runtime, laid in here so the screen
+                    // can be worked on — and photographed — without starting the game.
+                    var sheet = new CharacterSheet(
+                        string.Empty, default, shown, firstTrait?.Id, firstPast?.Id);
+                    effects.text = Knacks.Line(catalogue.AptitudeFor(sheet));
                 }
             }
 
@@ -546,6 +563,12 @@ namespace ZombieGame.Editor.Scenes
                     root, "Chosen", string.Empty, new Vector2(0f, -62f),
                     new Vector2(600f, 28f), 20, Ink);
 
+                // Above START rather than beside it: the two are the same question — which
+                // colony are you playing — and the one that keeps a colony alive goes first.
+                Button carryOn = UiSceneParts.CreateButton(
+                    root, "Continue Button", "CARRY ON", new Vector2(-300f, -186f),
+                    new Vector2(260f, 44f), ButtonFill, Ink);
+
                 Button newRun = UiSceneParts.CreateButton(
                     root, "New Run Button", "START", new Vector2(-300f, -242f),
                     new Vector2(260f, 48f), ButtonFill, Ink);
@@ -571,6 +594,7 @@ namespace ZombieGame.Editor.Scenes
 
                 var serialized = new SerializedObject(presenter);
                 serialized.FindProperty("_newRunButton").objectReferenceValue = newRun;
+                serialized.FindProperty("_continueButton").objectReferenceValue = carryOn;
                 serialized.FindProperty("_quitButton").objectReferenceValue = quit;
 
                 // The base, not a zone. A run starts at home and leaves from there one trip at
@@ -631,9 +655,11 @@ namespace ZombieGame.Editor.Scenes
                 ProjectScenes.Boot,
                 ProjectScenes.MainMenu,
                 ProjectScenes.Base,
+                ProjectScenes.WorldMap,
                 ProjectScenes.Sandbox,
                 ProjectScenes.MissionTown,
                 ProjectScenes.MissionDepot,
+                ProjectScenes.MissionFarm,
             };
 
             var scenes = new List<EditorBuildSettingsScene>();

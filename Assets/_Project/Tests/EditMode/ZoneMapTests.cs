@@ -126,10 +126,12 @@ namespace ZombieGame.Tests.EditMode
                     }
 
                     // Scrub is cover, not a barrier: it can be pushed through, and a route that
-                    // goes through a hedge is still a route. A wall, a wreck and a fence are all
-                    // solid, whatever they look like.
+                    // goes through a hedge is still a route. A gate is the same: it is the one cell
+                    // of a fence line people walk through. A wall in either material, a wreck,
+                    // a fence, bins and a lamp post are all solid, whatever they look like.
                     char cell = map[nextRow][nextColumn];
-                    if (reached[nextRow, nextColumn] || cell is '#' or 'v' or 'f')
+                    if (reached[nextRow, nextColumn]
+                        || cell is '#' or 'w' or 'A' or 'O' or 'v' or 'f' or 'b' or 'l')
                     {
                         continue;
                     }

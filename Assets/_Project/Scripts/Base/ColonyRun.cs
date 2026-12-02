@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using ZombieGame.Core.Saving;
 using ZombieGame.Economy;
 
 namespace ZombieGame.Base
@@ -21,7 +22,7 @@ namespace ZombieGame.Base
     /// The stores are the exception and are the live ledger: there is nothing scene-shaped about
     /// a count of four numbers, and a snapshot of them would only be a copy to keep in step.
     /// </remarks>
-    public sealed class ColonyRun
+    public sealed class ColonyRun : ISaveable
     {
         private readonly List<BuildingRecord> _buildings = new();
         private readonly List<SurvivorRecord> _people = new();
@@ -222,6 +223,119 @@ namespace ZombieGame.Base
             }
 
             return raised;
+        }
+
+        /// <summary>What this system is called inside a save file. Never rename it.</summary>
+        public string SaveKey => "colony";
+
+        /// <summary>The shape this hands out and takes back.</summary>
+        public Type StateType => typeof(ColonyState);
+
+        /// <summary>
+        /// Writes the colony down flat.
+        /// </summary>
+        /// <remarks>
+        /// Captures what is already in the snapshot rather than reaching into the live scene.
+        /// The snapshot is taken whenever the base is left, so by the time anybody saves, this
+        /// is the colony; asking the scene instead would mean saving nothing at all from the
+        /// world map, where there is no plot loaded to ask.
+        /// </remarks>
+        public object CaptureState()
+        {
+            var state = new ColonyState
+            {
+                daysLived = DaysLived,
+                hauled = Hauled,
+                lastRaidDay = LastRaidDay,
+            };
+
+            foreach (BuildingRecord building in _buildings)
+            {
+                state.buildings.Add(new BuildingState
+                {
+                    what = building.What,
+                    column = building.Cell.x,
+                    row = building.Cell.y,
+                    width = building.Footprint.Width,
+                    height = building.Footprint.Height,
+                    level = building.Level,
+                });
+            }
+
+            foreach (SurvivorRecord person in _people)
+            {
+                state.people.Add(new SurvivorState
+                {
+                    name = person.Name,
+                    workplace = person.Workplace,
+                });
+            }
+
+            // Counted off the stockpile's own number of kinds, which a test already holds
+            // against the enum. A save that wrote three of four stores would come back looking
+            // like a colony that had spent the fourth.
+            for (int kind = 0; kind < Stockpile.Kinds; kind++)
+            {
+                state.stores.Add(new StoreState
+                {
+                    kind = kind,
+                    amount = Stores.AmountOf((ResourceKind)kind),
+                });
+            }
+
+            return state;
+        }
+
+        /// <summary>
+        /// Puts a written-down colony back.
+        /// </summary>
+        /// <remarks>
+        /// This only refills the snapshot; the plot itself is rebuilt by the base scene from it,
+        /// through exactly the same path a squad coming home from a raid takes. One way back in
+        /// rather than two is what stops a loaded game and a returned raid from drifting apart.
+        /// </remarks>
+        public void RestoreState(object state)
+        {
+            if (state is not ColonyState saved)
+            {
+                return;
+            }
+
+            _buildings.Clear();
+            _people.Clear();
+
+            foreach (BuildingState building in saved.buildings)
+            {
+                _buildings.Add(new BuildingRecord(
+                    building.what,
+                    new Vector2Int(building.column, building.row),
+                    new BuildingFootprint(building.width, building.height),
+                    building.level));
+            }
+
+            foreach (SurvivorState person in saved.people)
+            {
+                _people.Add(new SurvivorRecord(person.name, person.workplace));
+            }
+
+            foreach (StoreState store in saved.stores)
+            {
+                Stores.Set((ResourceKind)store.kind, store.amount);
+            }
+
+            // The stores are now the ones from the file, so the ledger must count as a colony
+            // that has already been opened. The base scene fills an unopened ledger from the
+            // balance config as it comes up, and would otherwise hand a colony restored on day
+            // forty its starting materials back and throw away everything it had saved up.
+            _ledger.Open();
+
+            DaysLived = saved.daysLived;
+            Hauled = saved.hauled;
+            LastRaidDay = saved.lastRaidDay;
+
+            // Said out loud: everything downstream of a load asks this one question to decide
+            // whether to build a starting colony or put an old one back.
+            HasSnapshot = true;
         }
 
         private static BuildingDefinition? Match(

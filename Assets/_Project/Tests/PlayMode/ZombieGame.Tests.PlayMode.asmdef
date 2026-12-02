@@ -15,6 +15,7 @@
         "ZombieGame.Audio",
         "ZombieGame.Base",
         "ZombieGame.Economy",
+        "ZombieGame.World",
         "Unity.InputSystem"
     ],
     "includePlatforms": [],

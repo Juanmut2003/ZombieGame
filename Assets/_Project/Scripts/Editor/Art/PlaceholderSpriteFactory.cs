@@ -55,10 +55,45 @@ namespace ZombieGame.Editor.Art
         TickBoxTicked,
 
         /// <summary>
+        /// A plain filled rectangle in the body colour, edge to edge. For anything that is
+        /// stretched into a shape by its transform rather than drawn at its own size: the bars
+        /// of an outline, a bar of a meter, a block of colour.
+        /// </summary>
+        Solid,
+
+        /// <summary>
+        /// A thick plus sign, centred, in the body colour. The mark drawn in the middle of an
+        /// empty building lot.
+        /// </summary>
+        Plus,
+
+        /// <summary>
+        /// A claw hammer, head up and to the right, for the button that opens the build bar.
+        /// Drawn rather than taken from an icon pack so that it is the one shape in the HUD
+        /// whose meaning the player has to guess from the picture alone.
+        /// </summary>
+        Hammer,
+
+        /// <summary>
         /// Two pixels of a dotted rule — half of them solid, half of them nothing — so a row
         /// tiled with it reads as the dotted line between two lines of a paper list.
         /// </summary>
         DottedRule,
+
+        /// <summary>
+        /// One cell of a rail fence: a post on either edge and two rails between them, drawn so
+        /// that a row of cells shares its posts and reads as one run rather than as a line of
+        /// separate gates. Standing in the back half of the cell, because the front half is the
+        /// ground somebody walks on right up to it.
+        /// </summary>
+        RailFence,
+
+        /// <summary>
+        /// The same cell in metal: closer uprights, each one pointed, and a rail across their
+        /// middle. Taller than the rail fence, so which one a plot is ringed with is readable
+        /// from across the ground rather than only from the price.
+        /// </summary>
+        SpikedFence,
     }
 
     /// <summary>What one placeholder sprite should look like.</summary>
@@ -166,8 +201,23 @@ namespace ZombieGame.Editor.Art
                 case PlaceholderShape.TickBoxTicked:
                     DrawTickBox(pixels, spec, ticked: true);
                     break;
+                case PlaceholderShape.Solid:
+                    Fill(pixels, spec, 0, 0, spec.Width, spec.Height, spec.Body);
+                    break;
+                case PlaceholderShape.Plus:
+                    DrawPlus(pixels, spec);
+                    break;
+                case PlaceholderShape.Hammer:
+                    DrawHammer(pixels, spec);
+                    break;
                 case PlaceholderShape.DottedRule:
                     DrawDottedRule(pixels, spec);
+                    break;
+                case PlaceholderShape.RailFence:
+                    DrawFence(pixels, spec, spiked: false);
+                    break;
+                case PlaceholderShape.SpikedFence:
+                    DrawFence(pixels, spec, spiked: true);
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(
@@ -203,6 +253,57 @@ namespace ZombieGame.Editor.Art
         /// A worn stripe up the middle of a transparent tile, with a gap at either end so that
         /// laying one on every other cell gives a broken line rather than a continuous one.
         /// </summary>
+        /// <summary>
+        /// One cell of fence, drawn to tile with the cell beside it.
+        /// </summary>
+        /// <remarks>
+        /// The posts sit hard against the left and right edges and are half a post wide each,
+        /// so two cells side by side make one whole post on the seam and a run of them reads as
+        /// a fence rather than as a row of separate pieces. Nothing is drawn in the front
+        /// quarter of the cell: a fence occupies the back of the ground it claims, which is what
+        /// lets somebody stand against it without standing inside it.
+        /// </remarks>
+        private static void DrawFence(Color32[] pixels, PlaceholderSpriteSpec spec, bool spiked)
+        {
+            int ground = Math.Max(1, spec.Height / 8);
+            int top = spec.Height - Math.Max(2, spec.Height / 10);
+            int postWidth = Math.Max(2, spec.Width / 10);
+            int half = Math.Max(1, postWidth / 2);
+
+            // Half a post on each edge. Together with the neighbour's half they make one.
+            Fill(pixels, spec, 0, ground, half, top - ground, spec.Body);
+            Fill(pixels, spec, spec.Width - half, ground, half, top - ground, spec.Body);
+
+            if (spiked)
+            {
+                // Uprights across the cell, each one tapering to a point. Close enough together
+                // that the gaps read as a railing and not as a gap somebody could walk through.
+                int uprights = Math.Max(3, spec.Width / 12);
+                int spacing = spec.Width / uprights;
+                for (int i = 0; i < uprights; i++)
+                {
+                    int x = (i * spacing) + ((spacing - half) / 2);
+                    Fill(pixels, spec, x, ground, half, top - ground, spec.Body);
+
+                    for (int tip = 0; tip < half + 1; tip++)
+                    {
+                        Fill(pixels, spec, x + (half / 2), top + tip, 1, 1, spec.Accent);
+                    }
+                }
+
+                int rail = Math.Max(1, spec.Height / 20);
+                Fill(pixels, spec, 0, ground + ((top - ground) / 2), spec.Width, rail, spec.Accent);
+                return;
+            }
+
+            // Two rails, a third and two thirds of the way up, in the brighter colour so the
+            // posts read as behind them.
+            int thickness = Math.Max(2, spec.Height / 16);
+            int span = top - ground;
+            Fill(pixels, spec, 0, ground + (span / 3), spec.Width, thickness, spec.Accent);
+            Fill(pixels, spec, 0, ground + (span * 2 / 3), spec.Width, thickness, spec.Accent);
+        }
+
         private static void DrawRoadDash(Color32[] pixels, PlaceholderSpriteSpec spec)
         {
             int thickness = Math.Max(2, spec.Width / 10);
@@ -533,6 +634,66 @@ namespace ZombieGame.Editor.Art
                     Set(pixels, spec, turnX + i, turnY + i - t, spec.Body);
                 }
             }
+        }
+
+        /// <summary>A plus: two bars crossing in the middle, a third of the sprite wide.</summary>
+        private static void DrawPlus(Color32[] pixels, PlaceholderSpriteSpec spec)
+        {
+            int thick = Math.Max(2, Math.Min(spec.Width, spec.Height) / 4);
+            int arm = Math.Max(thick + 2, Math.Min(spec.Width, spec.Height) * 3 / 4);
+
+            Fill(
+                pixels,
+                spec,
+                (spec.Width - arm) / 2,
+                (spec.Height - thick) / 2,
+                arm,
+                thick,
+                spec.Body);
+
+            Fill(
+                pixels,
+                spec,
+                (spec.Width - thick) / 2,
+                (spec.Height - arm) / 2,
+                thick,
+                arm,
+                spec.Body);
+        }
+
+        /// <summary>
+        /// A hammer: a shaft running up the middle and a head across the top of it.
+        /// </summary>
+        /// <remarks>
+        /// Measured off the sprite rather than fixed, so the same hammer comes out at any size
+        /// the HUD asks for. Upright and symmetrical on purpose — a tilted one reads as a
+        /// thrown axe at sixteen pixels, which is roughly the size this is seen at.
+        /// </remarks>
+        private static void DrawHammer(Color32[] pixels, PlaceholderSpriteSpec spec)
+        {
+            int unit = Math.Max(1, Math.Min(spec.Width, spec.Height) / 16);
+
+            // The shaft, from the bottom to just under the head.
+            int shaftWide = Math.Max(2, unit * 3);
+            int shaftX = (spec.Width - shaftWide) / 2;
+            int shaftTall = (spec.Height * 11) / 16;
+            Fill(pixels, spec, shaftX, unit * 2, shaftWide, shaftTall, spec.Body);
+
+            // The head: a bar across the top, with the claw as a notch taken out of its left
+            // end rather than drawn on — at this size a drawn claw is one grey pixel.
+            int headTall = Math.Max(3, unit * 4);
+            int headWide = (spec.Width * 11) / 16;
+            int headX = (spec.Width - headWide) / 2;
+            int headY = unit * 2 + shaftTall - unit;
+            Fill(pixels, spec, headX, headY, headWide, headTall, spec.Accent);
+            Fill(
+                pixels,
+                spec,
+                headX,
+                headY + (headTall / 3),
+                Math.Max(1, unit * 2),
+                Math.Max(1, headTall / 3),
+                Transparent);
         }
 
         /// <summary>One cycle of a dotted rule: solid for half its width, then nothing.</summary>

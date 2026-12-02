@@ -1,12 +1,17 @@
 #nullable enable
 using System;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using ZombieGame.Editor.Content;
+using ZombieGame.UI;
+using ZombieGame.World;
 
 namespace ZombieGame.Editor.Scenes
 {
@@ -22,7 +27,8 @@ namespace ZombieGame.Editor.Scenes
     /// Run with
     /// <c>-executeMethod ZombieGame.Editor.Scenes.SceneScreenshot.CaptureFromCommandLine</c> plus
     /// <c>-scene &lt;asset path&gt;</c>, <c>-output &lt;png path&gt;</c> and optionally
-    /// <c>-width</c> / <c>-height</c>.
+    /// <c>-width</c> / <c>-height</c>, and <c>-view x,y,size</c> to pull the camera back over a
+    /// whole map.
     /// </remarks>
     public static class SceneScreenshot
     {
@@ -52,8 +58,11 @@ namespace ZombieGame.Editor.Scenes
             int width = int.Parse(ArgumentOr("-width", (ReferenceWidth * 2).ToString()));
             int height = int.Parse(ArgumentOr("-height", (ReferenceHeight * 2).ToString()));
             string show = ArgumentOr("-show", string.Empty);
+            string region = ArgumentOr("-region", string.Empty);
+            string hide = ArgumentOr("-hide", string.Empty);
+            string view = ArgumentOr("-view", string.Empty);
 
-            Capture(scenePath, output, width, height, show);
+            Capture(scenePath, output, width, height, show, region, hide, view);
         }
 
         /// <summary>
@@ -64,8 +73,25 @@ namespace ZombieGame.Editor.Scenes
         /// An object in the scene to switch on before rendering, for a screen that starts
         /// hidden. Without it a menu's second screen could only ever be photographed by hand.
         /// </param>
+        /// <param name="region">
+        /// A region on the world map to open before rendering. The map.s second step is a
+        /// state, not a hidden object, so it cannot be reached by switching something on; and a
+        /// view that can only be photographed by playing the game is a view nobody checks.
+        /// </param>
+        /// <param name="hide">
+        /// An object to switch off before rendering, for a screen that is normally on. With
+        /// <paramref name="show"/> it is how a state the game switches between — the base by
+        /// day and the same plot at night — can be photographed from a stopped editor at all.
+        /// </param>
         public static void Capture(
-            string scenePath, string outputPath, int width, int height, string show = "")
+            string scenePath,
+            string outputPath,
+            int width,
+            int height,
+            string show = "",
+            string region = "",
+            string hide = "",
+            string view = "")
         {
             if (width <= 0 || height <= 0)
             {
@@ -76,13 +102,28 @@ namespace ZombieGame.Editor.Scenes
             Scene scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             if (!string.IsNullOrEmpty(show))
             {
-                Switch(scene, show);
+                Switch(scene, show, on: true);
+            }
+
+            if (!string.IsNullOrEmpty(hide))
+            {
+                Switch(scene, hide, on: false);
+            }
+
+            if (!string.IsNullOrEmpty(region))
+            {
+                OpenRegion(scene, region);
             }
 
             Camera? camera = FindCamera(scene);
             if (camera is null)
             {
                 throw new InvalidOperationException($"'{scenePath}' has no camera to render from.");
+            }
+
+            if (!string.IsNullOrEmpty(view))
+            {
+                PullBack(camera, view);
             }
 
             var descriptor = new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGB32, 24)
@@ -126,6 +167,46 @@ namespace ZombieGame.Editor.Scenes
                 UnityEngine.Object.DestroyImmediate(readback);
             }
         }
+
+        /// <summary>
+        /// Moves the camera and widens it, so a whole map fits in one picture.
+        /// </summary>
+        /// <remarks>
+        /// Written as <c>x,y,size</c>, where size is half the height in world units. The game
+        /// itself never does this — the Pixel Perfect camera owns the zoom and is switched off
+        /// here — so this is for looking at a map, not for seeing what a player sees.
+        /// </remarks>
+        private static void PullBack(Camera camera, string view)
+        {
+            string[] parts = view.Split(',');
+            if (parts.Length != 3
+                || !Number(parts[0], out float x)
+                || !Number(parts[1], out float y)
+                || !Number(parts[2], out float size)
+                || size <= 0f)
+            {
+                throw new ArgumentException(
+                    $"A view is written x,y,size, not '{view}'.", nameof(view));
+            }
+
+            var pixelPerfect = camera.GetComponent<PixelPerfectCamera>();
+            if (pixelPerfect != null)
+            {
+                pixelPerfect.enabled = false;
+            }
+
+            camera.transform.position = new Vector3(x, y, camera.transform.position.z);
+            camera.orthographic = true;
+            camera.orthographicSize = size;
+        }
+
+        /// <summary>A number written the same way whatever the machine's language is.</summary>
+        private static bool Number(string text, out float value) =>
+            float.TryParse(
+                text,
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out value);
 
         /// <summary>
         /// Draws every camera in the scene that renders into a texture of its own.
@@ -172,7 +253,7 @@ namespace ZombieGame.Editor.Scenes
         /// screen that is off. Says so in the log and carries on when there is no such object,
         /// because a screenshot of the wrong thing is more useful than no screenshot at all.
         /// </remarks>
-        private static void Switch(Scene scene, string wanted)
+        private static void Switch(Scene scene, string wanted, bool on)
         {
             foreach (GameObject root in scene.GetRootGameObjects())
             {
@@ -181,13 +262,53 @@ namespace ZombieGame.Editor.Scenes
                 {
                     if (found.gameObject.name == wanted)
                     {
-                        found.gameObject.SetActive(true);
+                        found.gameObject.SetActive(on);
                         return;
                     }
                 }
             }
 
             Debug.LogWarning($"[Screenshot] nothing in the scene is called '{wanted}'.");
+        }
+
+        /// <summary>
+        /// Opens the world map onto one region, as clicking into it would.
+        /// </summary>
+        /// <remarks>
+        /// Runs against a stopped editor, which is the point: the presenter lays the view out
+        /// from its serialized references and does not need the game to be playing, so the
+        /// second step of the map can be photographed in the same batch as the first.
+        /// </remarks>
+        private static void OpenRegion(Scene scene, string wanted)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                var presenter = root.GetComponentInChildren<WorldMapPresenter>(true);
+                if (presenter == null)
+                {
+                    continue;
+                }
+
+                WorldAtlas? atlas = WorldLibrary.Load();
+                if (atlas == null)
+                {
+                    break;
+                }
+
+                foreach (RegionDefinition region in atlas.Regions)
+                {
+                    if (region != null
+                        && string.Equals(region.Id, wanted, StringComparison.OrdinalIgnoreCase))
+                    {
+                        presenter.Enter(region);
+                        return;
+                    }
+                }
+
+                break;
+            }
+
+            Debug.LogWarning($"[Screenshot] no region called '{wanted}' on the map.");
         }
 
         private static Camera? FindCamera(Scene scene)
@@ -209,15 +330,34 @@ namespace ZombieGame.Editor.Scenes
             return Camera.main;
         }
 
+        /// <summary>
+        /// Reads one argument, joining the words that follow it back together.
+        /// </summary>
+        /// <remarks>
+        /// Everything up to the next flag, not just the next word. A scene object called
+        /// "Night HUD" reaches this as two arguments however carefully it was quoted on the way
+        /// in, and taking only the first of them looked for an object called "Night" and
+        /// photographed the wrong screen without failing.
+        /// </remarks>
         private static string ArgumentOr(string name, string fallback)
         {
             string[] arguments = Environment.GetCommandLineArgs();
             for (int i = 0; i < arguments.Length - 1; i++)
             {
-                if (string.Equals(arguments[i], name, StringComparison.Ordinal))
+                if (!string.Equals(arguments[i], name, StringComparison.Ordinal))
                 {
-                    return arguments[i + 1];
+                    continue;
                 }
+
+                var joined = new StringBuilder(arguments[i + 1]);
+                for (int next = i + 2;
+                     next < arguments.Length && !arguments[next].StartsWith("-", StringComparison.Ordinal);
+                     next++)
+                {
+                    joined.Append(' ').Append(arguments[next]);
+                }
+
+                return joined.ToString();
             }
 
             return fallback;

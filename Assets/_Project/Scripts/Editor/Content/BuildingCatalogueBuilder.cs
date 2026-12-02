@@ -31,6 +31,7 @@ namespace ZombieGame.Editor.Content
         public static readonly string[] Names =
         {
             "Farm", "Barracks", "Factory", "Armory", "Generator", "Well",
+            "Wooden Fence", "Metal Fence", "Gate", "Watchtower",
         };
 
         /// <summary>One rung of a building's ladder, as the seed values want it.</summary>
@@ -46,6 +47,10 @@ namespace ZombieGame.Editor.Content
             public int FuelPerDay;
             public int WaterPerDay;
             public ResourceAmount[] Upgrade = Array.Empty<ResourceAmount>();
+            public int HitPoints;
+
+            /// <summary>Whether a post here is a firing position. Structural, not balance.</summary>
+            public bool Guard;
         }
 
         private static ResourceAmount Salvage(int amount) => new(ResourceKind.Materials, amount);
@@ -233,6 +238,48 @@ namespace ZombieGame.Editor.Content
                     },
                 });
 
+            // PROJECT.md 4.2.4. One cell each, no ladder, no workers — what they have instead
+            // of levels is hit points, because a wall is the one thing on the plot the wave
+            // stops to chew through rather than walking round.
+            Write(
+                "Wooden Fence",
+                "Posts and rails. Will not hold a late wave, and is not meant to.",
+                BuildingCategory.Support,
+                new[] { Salvage(8) },
+                new[] { new Rung { Width = 1, Height = 1, HitPoints = 60 } },
+                BuildingShape.Barrier,
+                onALot: false);
+
+            Write(
+                "Metal Fence",
+                "Welded uprights. What a colony builds after a bad night.",
+                BuildingCategory.Support,
+                new[] { Salvage(20) },
+                new[] { new Rung { Width = 1, Height = 1, HitPoints = 180 } },
+                BuildingShape.Barrier,
+                onALot: false);
+
+            Write(
+                "Gate",
+                "The colony walks through it. The wave does not.",
+                BuildingCategory.Support,
+                new[] { Salvage(12) },
+                new[] { new Rung { Width = 1, Height = 1, HitPoints = 90 } },
+                BuildingShape.Gate,
+                onALot: false);
+
+            Write(
+                "Watchtower",
+                "Somewhere to stand and watch the road. One post.",
+                BuildingCategory.Support,
+                new[] { Salvage(45) },
+                new[]
+                {
+                    new Rung { Width = 2, Height = 2, Posts = 1, HitPoints = 150, Guard = true },
+                },
+                BuildingShape.Room,
+                onALot: false);
+
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log($"[Buildings] built {Names.Length} building(s).");
@@ -243,7 +290,9 @@ namespace ZombieGame.Editor.Content
             string blurb,
             BuildingCategory category,
             ResourceAmount[] seedCost,
-            Rung[] seedLevels)
+            Rung[] seedLevels,
+            BuildingShape shape = BuildingShape.Room,
+            bool onALot = true)
         {
             string path = PathOf(name);
             var building = AssetDatabase.LoadAssetAtPath<BuildingDefinition>(path);
@@ -258,6 +307,14 @@ namespace ZombieGame.Editor.Content
             serialized.FindProperty("_displayName").stringValue = name;
             serialized.FindProperty("_blurb").stringValue = blurb;
             serialized.FindProperty("_category").enumValueIndex = (int)category;
+
+            // Structural, like the footprint: whether a thing is a room with a door or a slab
+            // with no way through it is what it is, not a number anybody balances.
+            serialized.FindProperty("_shape").enumValueIndex = (int)shape;
+
+            // Structural too: whether a thing belongs on a lot or on the wall is what it is for,
+            // not a number anybody balances.
+            serialized.FindProperty("_needsALot").boolValue = onALot;
 
             SerializedProperty levels = serialized.FindProperty("_levels");
 
@@ -284,6 +341,19 @@ namespace ZombieGame.Editor.Content
                 rung.FindPropertyRelative("_width").intValue = seedLevels[i].Width;
                 rung.FindPropertyRelative("_height").intValue = seedLevels[i].Height;
 
+                // Structural too, and silently optional: a rung beside whose drawing somebody
+                // has put a _hurt or a _wrecked one gets them, and everything else goes on being
+                // tinted. Dropping two files into the sprite folder is the whole of what adding
+                // damaged art to a building costs.
+                rung.FindPropertyRelative("_hurtSprite").objectReferenceValue =
+                    Painted($"{spriteName}_hurt");
+                rung.FindPropertyRelative("_wreckedSprite").objectReferenceValue =
+                    Painted($"{spriteName}_wrecked");
+
+                // Whether a post here is a firing position is what the building is for, not a
+                // number anybody balances.
+                rung.FindPropertyRelative("_guardPost").boolValue = seedLevels[i].Guard;
+
                 if (!created && i < had)
                 {
                     continue;
@@ -295,6 +365,7 @@ namespace ZombieGame.Editor.Content
                 rung.FindPropertyRelative("_powerSupply").intValue = seedLevels[i].PowerSupply;
                 rung.FindPropertyRelative("_fuelPerDay").intValue = seedLevels[i].FuelPerDay;
                 rung.FindPropertyRelative("_waterPerDay").intValue = seedLevels[i].WaterPerDay;
+                rung.FindPropertyRelative("_hitPoints").intValue = seedLevels[i].HitPoints;
 
                 FillList(rung.FindPropertyRelative("_yieldPerWorker"), seedLevels[i].Yield);
                 FillList(rung.FindPropertyRelative("_upgradeCost"), seedLevels[i].Upgrade);
@@ -308,6 +379,10 @@ namespace ZombieGame.Editor.Content
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(building);
         }
+
+        /// <summary>A sprite if somebody has drawn one, and nothing to say about it if not.</summary>
+        private static Sprite? Painted(string spriteName) =>
+            AssetDatabase.LoadAssetAtPath<Sprite>($"{Sprites}/{spriteName}.png");
 
         private static void FillList(SerializedProperty array, ResourceAmount[] lines)
         {

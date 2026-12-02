@@ -92,6 +92,21 @@ namespace ZombieGame.Characters
         /// <summary>Back to full, for a fresh run.</summary>
         public void ResetToFull() => _health.ResetToFull();
 
+        /// <summary>
+        /// Brings them round badly hurt, and tells the HUD so the bar is not left empty.
+        /// </summary>
+        /// <returns>False when they were never down.</returns>
+        public bool Revive(float fraction)
+        {
+            if (!_health.Revive(fraction))
+            {
+                return false;
+            }
+
+            Announce();
+            return true;
+        }
+
         private void Announce()
         {
             if (_bus is null || Mathf.Approximately(_health.Current, _lastAnnounced))

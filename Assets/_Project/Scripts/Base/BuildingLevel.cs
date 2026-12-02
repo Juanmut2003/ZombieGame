@@ -25,6 +25,24 @@ namespace ZombieGame.Base
         [SerializeField]
         private Sprite? _sprite;
 
+        [Tooltip(
+            "What it looks like once the wave has been at it. Optional: without one the whole "
+            + "drawing is tinted instead.")]
+        [SerializeField]
+        private Sprite? _hurtSprite;
+
+        [Tooltip(
+            "What is left of it once the wave is through. Optional, the same way the hurt "
+            + "drawing is.")]
+        [SerializeField]
+        private Sprite? _wreckedSprite;
+
+        [Tooltip(
+            "Whether somebody posted here stands watch and shoots at the wave. "
+            + "PROJECT.md 4.2.4.")]
+        [SerializeField]
+        private bool _guardPost;
+
         [Tooltip("How many cells of ground it stands on, across.")]
         [SerializeField]
         [Min(1)]
@@ -73,8 +91,39 @@ namespace ZombieGame.Base
         [Min(0)]
         private int _waterPerDay;
 
+        [Tooltip(
+            "How much chewing it takes before the wave is through it. Zero for anything the "
+            + "wave walks round rather than attacks.")]
+        [SerializeField]
+        [Min(0)]
+        private int _hitPoints;
+
         /// <summary>What it looks like at this level.</summary>
         public Sprite? Sprite => _sprite;
+
+        /// <summary>
+        /// What it looks like once the wave has been at it, or null when nobody has drawn one.
+        /// </summary>
+        /// <remarks>
+        /// Optional on purpose. A tint says a structure is hurt well enough to read across the
+        /// plot, and demanding a damaged drawing of every rung of every building before any of
+        /// it could be seen would have meant none of it was.
+        /// </remarks>
+        public Sprite? HurtSprite => _hurtSprite;
+
+        /// <summary>What is left of it once the wave is through, or null.</summary>
+        public Sprite? WreckedSprite => _wreckedSprite;
+
+        /// <summary>
+        /// Whether somebody posted here stands watch and shoots at the wave. PROJECT.md 4.2.4.
+        /// </summary>
+        public bool IsGuardPost => _guardPost;
+
+        /// <summary>
+        /// How much chewing it takes before the wave is through it. Zero means it is not a
+        /// thing the wave attacks — it walks round a farm and tears down a fence.
+        /// </summary>
+        public int HitPoints => _hitPoints;
 
         /// <summary>How much ground it stands on at this level.</summary>
         public BuildingFootprint Footprint => new(_width, _height);
@@ -107,6 +156,11 @@ namespace ZombieGame.Base
         public bool IsGenerator => _powerSupply > _powerDraw;
 
         /// <summary>True when putting somebody in here actually brings something in.</summary>
-        public bool HasWork => _workPosts > 0 && _yieldPerWorker.Length > 0;
+        /// <remarks>
+        /// A guard post counts although it yields nothing. What a tower brings in is a night
+        /// survived, and a roster that told the player their guard had NO WORK YET would be
+        /// telling them to take the one person who is shooting back and send them to a farm.
+        /// </remarks>
+        public bool HasWork => _workPosts > 0 && (_yieldPerWorker.Length > 0 || _guardPost);
     }
 }

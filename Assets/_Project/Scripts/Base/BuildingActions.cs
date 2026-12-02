@@ -87,6 +87,48 @@ namespace ZombieGame.Base
         /// <summary>How much of what was paid comes back when a building is torn down.</summary>
         public float RefundShare => _balance == null ? 0.5f : _balance.DemolitionRefund;
 
+        /// <summary>Materials to mend one hit point of damage.</summary>
+        public float MendRate =>
+            _balance == null ? 0.2f : _balance.MendCostPerHitPoint;
+
+        /// <summary>
+        /// Puts the picked structure back to its full hit points, for materials.
+        /// </summary>
+        /// <remarks>
+        /// Rubble is mended too, which is how a ring gets closed again: the wave left the fence
+        /// standing on the plot with a hole in it, and paying for the hole is cheaper than
+        /// clearing the ground and starting again. It costs by the hit point, so a fence that
+        /// was chewed right through costs nearly what it cost to build.
+        /// </remarks>
+        /// <returns>True when something was mended and paid for.</returns>
+        public bool Mend()
+        {
+            if (_siteView == null || Selected == 0)
+            {
+                return false;
+            }
+
+            PlacedBuilding? standing = _siteView.Site.Find(Selected);
+            if (standing is null || standing.Value.Damage <= 0)
+            {
+                return false;
+            }
+
+            ResourceAmount[] cost = BuildingMenu.MendCost(standing.Value, MendRate);
+            if (_stores is not null && !_stores.TrySpend(cost))
+            {
+                return false;
+            }
+
+            if (!_siteView.Site.Mend(Selected))
+            {
+                return false;
+            }
+
+            Redraw(Selected);
+            return true;
+        }
+
         /// <summary>The people, for the two options about work. Null outside the colony scene.</summary>
         public Colony? People => _colony == null ? null : _colony.Colony;
 
@@ -163,6 +205,14 @@ namespace ZombieGame.Base
             }
 
             PlacedBuilding was = standing.Value;
+
+            // A wall with a hole in it is mended, not improved. The wheel says MEND over this
+            // slice while anything is damaged, and this is the slice. PROJECT.md 4.2.4.
+            if (was.Damage > 0)
+            {
+                return Mend();
+            }
+
             BuildingDefinition what = was.Definition!;
             if (!what.CanUpgradeFrom(was.Level))
             {
@@ -311,23 +361,6 @@ namespace ZombieGame.Base
             view.Show(standing.Value, _siteView.Site);
         }
 
-        private BuildingView? Find(int id)
-        {
-            Transform? parent = _built == null ? null : _built;
-            if (parent == null)
-            {
-                return null;
-            }
-
-            foreach (BuildingView view in parent.GetComponentsInChildren<BuildingView>(true))
-            {
-                if (view.Id == id)
-                {
-                    return view;
-                }
-            }
-
-            return null;
-        }
+        private BuildingView? Find(int id) => BuildingViews.Find(_built, id);
     }
 }

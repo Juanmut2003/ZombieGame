@@ -25,6 +25,30 @@ namespace ZombieGame.Editor.Importing
         /// <summary>The folder these rules apply to. Anything outside is left alone.</summary>
         public const string SpriteRoot = "Assets/_Project/Art/Sprites/";
 
+        /// <summary>The folder the strategic map's own art lives in.</summary>
+        public const string MapRoot = SpriteRoot + "UI/Map/";
+
+        /// <summary>
+        /// True when a texture has to stay readable on the CPU after it is imported.
+        /// </summary>
+        /// <remarks>
+        /// Readable textures keep a second copy in system memory, so this is a list of one: the
+        /// map's region mask, which is never drawn. It is a lookup table that happens to be a
+        /// PNG — one flat colour per region, read to tell which part of Europe a point falls in —
+        /// and a lookup table nobody is allowed to read is only wasted bytes.
+        /// </remarks>
+        public static bool NeedsReading(string? assetPath)
+        {
+            if (string.IsNullOrEmpty(assetPath))
+            {
+                return false;
+            }
+
+            string normalised = assetPath!.Replace('\\', '/');
+            return normalised.StartsWith(MapRoot, StringComparison.Ordinal)
+                   && normalised.EndsWith("_mask.png", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>
         /// True when the importer should force the pixel-art settings onto this asset.
         /// </summary>

@@ -150,5 +150,16 @@ namespace ZombieGame.Combat
 
         /// <summary>The blow this weapon deals, as the damage model wants it.</summary>
         public DamageInfo CreateDamage(int attackerId) => new(_damage, _damageType, attackerId);
+
+        /// <summary>
+        /// The same blow, harder or softer by whatever the person swinging is worth.
+        /// </summary>
+        /// <remarks>
+        /// Scaled here rather than at the point of impact, so what the weapon says it does and
+        /// what the target is told it took are the same number arrived at once. A scale of one
+        /// is the weapon's own damage, untouched.
+        /// </remarks>
+        public DamageInfo CreateDamage(int attackerId, float scale) =>
+            new(_damage * Mathf.Max(0f, scale), _damageType, attackerId);
     }
 }

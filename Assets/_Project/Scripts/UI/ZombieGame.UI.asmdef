@@ -8,7 +8,9 @@
         "ZombieGame.Waves",
         "ZombieGame.Missions",
         "ZombieGame.Economy",
-        "ZombieGame.Base"
+        "ZombieGame.World",
+        "ZombieGame.Base",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

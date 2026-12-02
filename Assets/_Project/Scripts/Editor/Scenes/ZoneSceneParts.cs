@@ -52,6 +52,8 @@ namespace ZombieGame.Editor.Scenes
         private const string SwingArcSprite = "Assets/_Project/Art/Sprites/FX/swing_arc.png";
 
         private const string BalanceConfigPath = "Assets/_Project/Data/BalanceConfig.asset";
+        private const string CreationCataloguePath =
+            "Assets/_Project/Data/Characters/Creation/CreationCatalogue.asset";
         private const string BatWeaponPath = "Assets/_Project/Data/Weapons/Bat.asset";
         private const string PistolWeaponPath = "Assets/_Project/Data/Weapons/Pistol.asset";
         private const string BulletSprite = "Assets/_Project/Art/Sprites/FX/bullet.png";
@@ -118,6 +120,10 @@ namespace ZombieGame.Editor.Scenes
             serialized.FindProperty("_balance").objectReferenceValue =
                 AssetDatabase.LoadAssetAtPath<BalanceConfig>(BalanceConfigPath);
 
+            // So that a zone opened on its own still plays a saved character as themselves.
+            serialized.FindProperty("_creationCatalogue").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<CreationCatalogue>(CreationCataloguePath);
+
             // No scene to hand over to: this one is already the zone.
             serialized.FindProperty("_firstScene").stringValue = string.Empty;
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -165,38 +171,12 @@ namespace ZombieGame.Editor.Scenes
         {
             Canvas canvas = UiSceneParts.CreateCanvas(scene, camera, "HUD Canvas");
 
-            UiSceneParts.CreateLabel(
-                canvas.transform,
-                "Stamina Label",
-                "STAMINA",
-                anchoredPosition: new Vector2(-404f, -226f),
-                size: new Vector2(120f, 18f),
-                fontSize: 12,
-                colour: HudMuted,
-                alignment: TextAnchor.MiddleLeft);
-
-            Image fill = UiSceneParts.CreateCornerBar(
-                canvas.transform,
-                "Stamina Bar",
-                size: new Vector2(184f, 16f),
-                margin: new Vector2(24f, 24f),
-                trackColour: HudTrack,
-                fillColour: HudStamina);
-
-            var presenterObject = new GameObject("Stamina Bar Presenter", typeof(RectTransform));
-            presenterObject.transform.SetParent(canvas.transform, worldPositionStays: false);
-            StaminaBarPresenter presenter =
-                presenterObject.AddComponent<StaminaBarPresenter>();
-
-            var serialized = new SerializedObject(presenter);
-            serialized.FindProperty("_fill").objectReferenceValue = fill;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-
-            CreateHealthBar(canvas);
+            CreateStaminaBar(canvas.transform);
+            CreateHealthBar(canvas.transform);
             CreateHeatBar(canvas);
             CreateMinimap(scene, canvas, squad);
-            CreateAmmoLabel(canvas);
-            CreateHotbar(canvas);
+            CreateAmmoLabel(canvas.transform);
+            CreateHotbar(canvas.transform);
             CreateMissionLines(canvas);
             CreateResultPanel(canvas);
         }
@@ -349,7 +329,7 @@ namespace ZombieGame.Editor.Scenes
                 colour: HudMuted);
 
             TaskCardView card = TaskCardParts.CreateCard(
-                canvas,
+                canvas.transform,
                 "Task Card",
                 MissionTaskPresenter.Heading,
                 TaskCardCorner,
@@ -395,7 +375,7 @@ namespace ZombieGame.Editor.Scenes
         /// imagination: it is the one place a player already looks for it, and the HUD is not
         /// where a game should be original.
         /// </remarks>
-        internal static void CreateHotbar(Canvas canvas)
+        internal static void CreateHotbar(Transform parent)
         {
             const int slotCount = 3;
             var plates = new Image[slotCount];
@@ -406,7 +386,7 @@ namespace ZombieGame.Editor.Scenes
                 float x = ((i - ((slotCount - 1) / 2f)) * (HotbarSlot.x + 6f));
 
                 var plateObject = new GameObject($"Hotbar Slot {i + 1}", typeof(RectTransform));
-                plateObject.transform.SetParent(canvas.transform, worldPositionStays: false);
+                plateObject.transform.SetParent(parent, worldPositionStays: false);
 
                 var rect = (RectTransform)plateObject.transform;
                 rect.anchoredPosition = new Vector2(x, -228f);
@@ -455,7 +435,7 @@ namespace ZombieGame.Editor.Scenes
             }
 
             var presenterObject = new GameObject("Hotbar Presenter", typeof(RectTransform));
-            presenterObject.transform.SetParent(canvas.transform, worldPositionStays: false);
+            presenterObject.transform.SetParent(parent, worldPositionStays: false);
             HotbarPresenter presenter = presenterObject.AddComponent<HotbarPresenter>();
 
             var serialized = new SerializedObject(presenter);
@@ -479,10 +459,10 @@ namespace ZombieGame.Editor.Scenes
         /// Bottom right rather than next to stamina: it is read at a different moment. Stamina and
         /// heat are watched while moving; the count is looked at between fights.
         /// </remarks>
-        internal static void CreateAmmoLabel(Canvas canvas)
+        internal static void CreateAmmoLabel(Transform parent)
         {
             Text label = UiSceneParts.CreateLabel(
-                canvas.transform,
+                parent,
                 "Ammo Label",
                 "-- / --",
                 anchoredPosition: new Vector2(330f, -222f),
@@ -492,7 +472,7 @@ namespace ZombieGame.Editor.Scenes
                 alignment: TextAnchor.MiddleRight);
 
             var presenterObject = new GameObject("Ammo Presenter", typeof(RectTransform));
-            presenterObject.transform.SetParent(canvas.transform, worldPositionStays: false);
+            presenterObject.transform.SetParent(parent, worldPositionStays: false);
             AmmoPresenter presenter = presenterObject.AddComponent<AmmoPresenter>();
 
             var serialized = new SerializedObject(presenter);
@@ -666,16 +646,55 @@ namespace ZombieGame.Editor.Scenes
         }
 
         /// <summary>
+        /// The pool that sprinting and swinging both come out of.
+        /// </summary>
+        /// <remarks>
+        /// The one number the player has to watch while playing: an invisible pool means being
+        /// caught mid-stride with no warning. Taken out of <see cref="CreateHud"/> so the base
+        /// can put the same bar on screen for a night without taking a minimap and a mission
+        /// panel with it.
+        /// </remarks>
+        internal static void CreateStaminaBar(Transform parent)
+        {
+            UiSceneParts.CreateLabel(
+                parent,
+                "Stamina Label",
+                "STAMINA",
+                anchoredPosition: new Vector2(-404f, -226f),
+                size: new Vector2(120f, 18f),
+                fontSize: 12,
+                colour: HudMuted,
+                alignment: TextAnchor.MiddleLeft);
+
+            Image fill = UiSceneParts.CreateCornerBar(
+                parent,
+                "Stamina Bar",
+                size: new Vector2(184f, 16f),
+                margin: new Vector2(24f, 24f),
+                trackColour: HudTrack,
+                fillColour: HudStamina);
+
+            var presenterObject = new GameObject("Stamina Bar Presenter", typeof(RectTransform));
+            presenterObject.transform.SetParent(parent, worldPositionStays: false);
+            StaminaBarPresenter presenter =
+                presenterObject.AddComponent<StaminaBarPresenter>();
+
+            var serialized = new SerializedObject(presenter);
+            serialized.FindProperty("_fill").objectReferenceValue = fill;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
         /// The squad's health, at the top of the stack of bars.
         /// </summary>
         /// <remarks>
         /// Topmost because it is the only one of the three that does not come back. Stamina
         /// refills, heat cools, and this is the bar that ends the run.
         /// </remarks>
-        internal static void CreateHealthBar(Canvas canvas)
+        internal static void CreateHealthBar(Transform parent)
         {
             UiSceneParts.CreateLabel(
-                canvas.transform,
+                parent,
                 "Health Label",
                 "HEALTH",
                 anchoredPosition: new Vector2(-404f, -162f),
@@ -685,7 +704,7 @@ namespace ZombieGame.Editor.Scenes
                 alignment: TextAnchor.MiddleLeft);
 
             Image fill = UiSceneParts.CreateCornerBar(
-                canvas.transform,
+                parent,
                 "Health Bar",
                 size: new Vector2(184f, 16f),
                 margin: new Vector2(24f, 88f),
@@ -693,7 +712,7 @@ namespace ZombieGame.Editor.Scenes
                 fillColour: HudHealth);
 
             var presenterObject = new GameObject("Health Bar Presenter", typeof(RectTransform));
-            presenterObject.transform.SetParent(canvas.transform, worldPositionStays: false);
+            presenterObject.transform.SetParent(parent, worldPositionStays: false);
             HealthBarPresenter presenter = presenterObject.AddComponent<HealthBarPresenter>();
 
             var serialized = new SerializedObject(presenter);
@@ -879,6 +898,45 @@ namespace ZombieGame.Editor.Scenes
             Tile[] doorwaySet = Prefer(TownArt.Doorway(), CainosArt.Doorway());
             Tile[] wreckSet = TownArt.Wrecks();
             Tile[] fenceSet = TownArt.Fence();
+
+            // The town's second material and the pieces that are placed rather than scattered.
+            // Each falls back to what the map would have drawn without it, so a zone built from
+            // a borrowed tile set still comes out whole: a timber house as a brick one, a
+            // garage as a front wall, bins as nothing at all rather than as a hole in the map.
+            Tile[] cornerSet = Prefer(TownArt.FacadeCorner(), facadeSet);
+            Tile[] cornerLeftSet = Prefer(TownArt.FacadeCornerFlipped(), cornerSet);
+            Tile[] timberSet = Prefer(TownArt.TimberFacade(), facadeSet);
+            Tile[] timberCornerSet = Prefer(TownArt.TimberCorner(), timberSet);
+            Tile[] timberLeftSet = Prefer(TownArt.TimberCornerFlipped(), timberCornerSet);
+            Tile[] garageSet = Prefer(TownArt.Garage(), facadeSet);
+            Tile[] ruinSet = Prefer(TownArt.RuinedRoof(), wallSet);
+            Tile[] stepsSet = Prefer(TownArt.Steps(), pavementSet);
+            Tile[] crossingSet = Prefer(TownArt.Crossing(), roadSet);
+            Tile[] gateSet = TownArt.Gate();
+            Tile[] binSet = TownArt.Bins();
+            Tile[] lampSet = TownArt.LampPost();
+            // The pieces no character places: a kerb and a roof edge are not things a person
+            // draws, they are what the shape of the street and of the building imply. One asset
+            // per quarter turn, looked up once here rather than once per cell.
+            var kerbVerge = new Tile?[4];
+            var kerbLine = new Tile?[4];
+            var kerbCurve = new Tile?[4];
+            var eaves = new Tile?[4];
+            var ridges = new Tile?[4];
+            var hips = new Tile?[4];
+            var gables = new Tile?[4];
+            for (int turn = 0; turn < 4; turn++)
+            {
+                kerbVerge[turn] = TownArt.Kerb(verge: true, turn);
+                kerbLine[turn] = TownArt.Kerb(verge: false, turn);
+                kerbCurve[turn] = TownArt.RoadCurve(turn);
+                eaves[turn] = TownArt.Eave(turn);
+                ridges[turn] = TownArt.Ridge(turn);
+                hips[turn] = TownArt.Hip(turn);
+                gables[turn] = TownArt.Gable(turn);
+            }
+
+            Tile[] junctionSet = TownArt.RoadJunction();
             Tile? lineAlong = TownArt.CentreLine(across: false) ?? CainosArt.RoadLine(across: false);
             Tile? lineAcross = TownArt.CentreLine(across: true) ?? CainosArt.RoadLine(across: true);
 
@@ -948,18 +1006,90 @@ namespace ZombieGame.Editor.Scenes
                     var cell = new Vector3Int(column - (width / 2), ((height - 1 - row) - (height / 2)), 0);
                     var at = new Vector2(cell.x, cell.y);
 
-                    if (marker == '#')
+                    if (marker == ZoneGround.Brick || marker == ZoneGround.Timber)
                     {
                         // The one side of a building you are actually looking at gets its front;
                         // the rest of it is roof. The art is drawn from slightly above, with an
                         // eave along the top, so it only reads right on the wall whose outside
                         // is below it on the screen.
-                        bool front = ZoneGround.IsFrontWall(rows, column, row);
+                        // Where that front stops, it gets the corner post instead of another
+                        // window, so a terrace ends in an edge rather than in mid-brick.
+                        bool timber = marker == ZoneGround.Timber;
+                        if (!ZoneGround.IsFrontWall(rows, column, row))
+                        {
+                            // Everything that is not the front is roof, and which piece of roof
+                            // follows from how deep into the building the cell sits.
+                            ZoneGround.RoofPiece shape =
+                                ZoneGround.ShapeOfRoof(rows, column, row, out int roofTurns);
+                            Tile? piece = shape switch
+                            {
+                                ZoneGround.RoofPiece.Eave => eaves[roofTurns],
+                                ZoneGround.RoofPiece.Ridge => ridges[roofTurns],
+                                ZoneGround.RoofPiece.Hip => hips[roofTurns],
+                                ZoneGround.RoofPiece.Gable => gables[roofTurns],
+                                _ => null,
+                            };
+
+                            wallMap.SetTile(
+                                cell, piece ?? Variant(wallSet, wall, column, row, 3));
+                            continue;
+                        }
+
+                        if (ZoneGround.IsFrontEnd(rows, column, row, out bool mirrored))
+                        {
+                            // The post is drawn facing right, so the left-hand end of a run gets
+                            // the same drawing turned over.
+                            Tile[] posts = timber
+                                ? mirrored ? timberLeftSet : timberCornerSet
+                                : mirrored ? cornerLeftSet : cornerSet;
+
+                            wallMap.SetTile(cell, Variant(posts, wall, column, row, 11));
+                            continue;
+                        }
+
                         wallMap.SetTile(
                             cell,
-                            front
-                                ? Variant(facadeSet, wall, column, row, 8)
-                                : Variant(wallSet, wall, column, row, 3));
+                            timber
+                                ? Variant(timberSet, wall, column, row, 12)
+                                : Variant(facadeSet, wall, column, row, 8));
+                        continue;
+                    }
+
+                    // A garage door and a weathered roof: pieces of a building that are put
+                    // where somebody drew them rather than scattered by a hash.
+                    if (marker == ZoneGround.Garage)
+                    {
+                        wallMap.SetTile(cell, Variant(garageSet, wall, column, row, 13));
+                        continue;
+                    }
+
+                    if (marker == ZoneGround.Ruin)
+                    {
+                        wallMap.SetTile(cell, Variant(ruinSet, wall, column, row, 14));
+                        continue;
+                    }
+
+                    // The gap in a fence, drawn on the layer that stops nobody: a gate the
+                    // colony cannot walk through is a fence with a picture of a gate on it.
+                    if (marker == 'G')
+                    {
+                        floorMap.SetTile(cell, Variant(grassSet, grass ?? floor, column, row, 1));
+                        scrubMap.SetTile(cell, Variant(gateSet, tree, column, row, 17));
+                        continue;
+                    }
+
+                    // Steps and a crossing: ground in their own right, walked over like any
+                    // other. Written before the general case because each is its own drawing
+                    // rather than a variant of the ground it sits in.
+                    if (marker == ZoneGround.Steps)
+                    {
+                        floorMap.SetTile(cell, Variant(stepsSet, pavement ?? floor, column, row, 18));
+                        continue;
+                    }
+
+                    if (marker == ZoneGround.Crossing)
+                    {
+                        floorMap.SetTile(cell, Variant(crossingSet, road ?? floor, column, row, 19));
                         continue;
                     }
 
@@ -1007,6 +1137,25 @@ namespace ZombieGame.Editor.Scenes
 
                     if (ground == 'r')
                     {
+                        // Where the carriageway stops, it stops at a kerb rather than at the
+                        // edge of a tile.
+                        ZoneGround.RoadEdge edge =
+                            ZoneGround.EdgeOfRoad(rows, column, row, out int kerbTurns);
+                        Tile? kerb = edge switch
+                        {
+                            ZoneGround.RoadEdge.KerbGrass => kerbVerge[kerbTurns],
+                            ZoneGround.RoadEdge.KerbLine => kerbLine[kerbTurns],
+                            ZoneGround.RoadEdge.Curve => kerbCurve[kerbTurns],
+                            ZoneGround.RoadEdge.Junction =>
+                                Variant(junctionSet, road ?? floor, column, row, 20),
+                            _ => null,
+                        };
+
+                        if (kerb != null)
+                        {
+                            floorMap.SetTile(cell, kerb);
+                        }
+
                         // A broken line down the middle of the street, every second cell.
                         if (ZoneGround.IsStreetCentre(rows, column, row, out bool northSouth)
                             && (northSouth ? row : column) % 2 == 0)
@@ -1028,6 +1177,15 @@ namespace ZombieGame.Editor.Scenes
                             break;
                         case 'Z':
                             map.ZombieNests.Add(at);
+                            break;
+
+                        // Bins and a lamp post stand on whatever ground they were put on, which
+                        // the line above has just painted, and block it like a wreck does.
+                        case 'b':
+                            wallMap.SetTile(cell, Variant(binSet, wall, column, row, 15));
+                            break;
+                        case 'l':
+                            wallMap.SetTile(cell, Variant(lampSet, wall, column, row, 16));
                             break;
                     }
                 }

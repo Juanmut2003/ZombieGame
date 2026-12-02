@@ -60,6 +60,12 @@ namespace ZombieGame.AI
         [SerializeField]
         private Transform? _target;
 
+        [Tooltip(
+            "Optional. Something implementing IQuarrySource: with one, the horde hunts everybody "
+            + "it names instead of the single target. The base uses this at night.")]
+        [SerializeField]
+        private MonoBehaviour? _quarries;
+
         [Tooltip("Seed for the scatter, so a zone lays out the same way every time.")]
         [SerializeField]
         private int _seed = 1337;
@@ -77,6 +83,11 @@ namespace ZombieGame.AI
         private const float RimFactor = 1.25f;
 
         private ZombieManager _manager = null!;
+        private IQuarrySource? _crowd;
+        private readonly List<Quarry> _hunted = new();
+        private float[] _hurt = System.Array.Empty<float>();
+        private DamageType[] _hurtKinds = System.Array.Empty<DamageType>();
+        private Quarry[] _people = System.Array.Empty<Quarry>();
         private IHurtable? _targetVitals;
         private IConcealable? _targetCover;
         private Vector2? _sweptFor;
@@ -130,6 +141,17 @@ namespace ZombieGame.AI
             // And who can be crept up on. Registered together, because both are the horde
             // answering a question asked by somebody who must not know it exists.
             GameServices.Replace<ISilentKill>(new ZombieTakedown(_manager));
+
+            if (_quarries is not null)
+            {
+                _crowd = _quarries as IQuarrySource;
+                if (_crowd is null)
+                {
+                    Debug.LogWarning(
+                        $"[Zombies] {_quarries.GetType().Name} is not an IQuarrySource; "
+                        + "the horde falls back to its single target.");
+                }
+            }
 
             // Asked once. The horde walks towards a transform and never holds what it is biting,
             // so all that is kept is the one thing that can be hurt.
@@ -332,7 +354,11 @@ namespace ZombieGame.AI
         {
             Listen();
 
-            if (_target is not null)
+            if (_crowd is not null)
+            {
+                HuntTheCrowd();
+            }
+            else if (_target is not null)
             {
                 // Perception first, movement second: looking at where the target was last frame
                 // would show a zombie reacting to a position the player has already left.
@@ -354,6 +380,50 @@ namespace ZombieGame.AI
             GameServices.TryGet(out IWallMap? walls);
             GameServices.TryGet(out IFlowField? routes);
             _manager.Tick(Time.fixedDeltaTime, walls, RefreshRoutes(routes));
+        }
+
+        /// <summary>
+        /// One step of hunting a plot full of people rather than a single target.
+        /// </summary>
+        /// <remarks>
+        /// The list is rebuilt every step on purpose. People die during a night, and a horde
+        /// holding last step's list would spend the rest of it biting somebody who is already
+        /// on the ground. The two arrays grow to fit and are then reused, so a night of this
+        /// allocates nothing.
+        /// </remarks>
+        private void HuntTheCrowd()
+        {
+            _crowd!.Collect(_hunted);
+            if (_hunted.Count == 0)
+            {
+                return;
+            }
+
+            if (_hurt.Length < _hunted.Count)
+            {
+                _hurt = new float[_hunted.Count];
+                _hurtKinds = new DamageType[_hunted.Count];
+                _people = new Quarry[_hunted.Count];
+            }
+
+            for (int i = 0; i < _hunted.Count; i++)
+            {
+                _people[i] = _hunted[i];
+            }
+
+            var people = new System.ReadOnlySpan<Quarry>(_people, 0, _hunted.Count);
+
+            _manager.Perceive(people, _lineOfSight);
+            _manager.Decide(people, Time.fixedDeltaTime);
+            _manager.BiteEach(people, Time.fixedDeltaTime, _hurt, _hurtKinds);
+
+            for (int i = 0; i < _hunted.Count; i++)
+            {
+                if (_hurt[i] > 0f)
+                {
+                    _crowd.Hurt(_hunted[i].OwnerId, new DamageInfo(_hurt[i], _hurtKinds[i]));
+                }
+            }
         }
 
         /// <summary>

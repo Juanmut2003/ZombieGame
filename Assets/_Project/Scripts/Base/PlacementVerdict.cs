@@ -33,5 +33,24 @@ namespace ZombieGame.Base
         /// the thing that knows what the colony has.
         /// </remarks>
         CannotAfford = 4,
+
+        /// <summary>
+        /// There is no building lot here. PROJECT.md 4.2.6.
+        /// </summary>
+        /// <remarks>
+        /// The commonest refusal there is now, and the one that has to say something other than
+        /// "no room": the ground may be perfectly good, and still not be a place a building can
+        /// go. Only the lots are, and the shelf draws them while the player is holding something.
+        /// </remarks>
+        NoLotHere = 5,
+
+        /// <summary>The lot is too small for what is being held.</summary>
+        /// <remarks>
+        /// Every lot is the same size and everything in the catalogue fits on one, so nothing in
+        /// the game produces this yet. It exists because the arithmetic that centres a building
+        /// in a lot has to have an answer for a building that does not fit in it, and a silent
+        /// wrong answer there would put a barracks half off the plot.
+        /// </remarks>
+        TooBigForTheLot = 6,
     }
 }

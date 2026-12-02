@@ -32,6 +32,10 @@ namespace ZombieGame.Core.Roster
         [SerializeField]
         private BackgroundDefinition[] _backgrounds = Array.Empty<BackgroundDefinition>();
 
+        [Tooltip("What a point of an attribute is worth once the character is being played.")]
+        [SerializeField]
+        private AptitudeCurve? _curve;
+
         /// <summary>How far the six may go and how much there is to spend.</summary>
         public CreationRules? Rules => _rules;
 
@@ -40,6 +44,20 @@ namespace ZombieGame.Core.Roster
 
         /// <summary>Every past that can be picked.</summary>
         public IReadOnlyList<BackgroundDefinition> Backgrounds => _backgrounds;
+
+        /// <summary>What a point of an attribute is worth once the character is being played.</summary>
+        public AptitudeCurve? Curve => _curve;
+
+        /// <summary>
+        /// What a sheet is worth, read through this catalogue's curve.
+        /// </summary>
+        /// <remarks>
+        /// A sheet names its trait by id, and <see cref="Trait"/> falls back to the first one
+        /// for an id it does not know — which is right for a renamed asset and wrong for no
+        /// trait at all. Nobody is handed a trait they did not pick.
+        /// </remarks>
+        public Aptitude AptitudeFor(CharacterSheet sheet) =>
+            new(sheet, _curve, string.IsNullOrEmpty(sheet.Trait) ? null : Trait(sheet.Trait));
 
         /// <summary>True when there is nothing here to make anybody out of.</summary>
         public bool IsEmpty => _rules == null || _backgrounds.Length == 0;

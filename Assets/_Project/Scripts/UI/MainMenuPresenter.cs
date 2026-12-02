@@ -24,6 +24,10 @@ namespace ZombieGame.UI
         [SerializeField]
         private Button? _newRunButton;
 
+        [Tooltip("Picks up the colony that is on disk.")]
+        [SerializeField]
+        private Button? _continueButton;
+
         [Tooltip("Leaves the game.")]
         [SerializeField]
         private Button? _quitButton;
@@ -46,6 +50,16 @@ namespace ZombieGame.UI
                 _newRunButton.onClick.AddListener(OnNewRun);
             }
 
+            if (_continueButton is not null)
+            {
+                _continueButton.onClick.AddListener(OnContinue);
+
+                // Greyed rather than hidden. A button that appears from one launch to the next
+                // is one the player has to go looking for; one that is always in the same place
+                // and sometimes dim says plainly that there is nothing to carry on with.
+                _continueButton.interactable = ColonySaves.Exists();
+            }
+
             if (_quitButton is not null)
             {
                 _quitButton.onClick.AddListener(OnQuit);
@@ -59,10 +73,44 @@ namespace ZombieGame.UI
                 _newRunButton.onClick.RemoveListener(OnNewRun);
             }
 
+            if (_continueButton is not null)
+            {
+                _continueButton.onClick.RemoveListener(OnContinue);
+            }
+
             if (_quitButton is not null)
             {
                 _quitButton.onClick.RemoveListener(OnQuit);
             }
+        }
+
+        private void OnContinue()
+        {
+            if (_sceneLoader is null)
+            {
+                Debug.LogWarning("[MainMenu] no scene loader — start from the Boot scene.");
+                return;
+            }
+
+            // A run is begun first and the file read into it second. Begin is what puts a run
+            // where the save system can find it; without that there is nothing registered to
+            // hand the colony slice of the file to, and the load would quietly restore nothing.
+            ColonyRuns.Begin();
+
+            if (!ColonySaves.Resume())
+            {
+                // Left on the menu on purpose. Dropping the player into a brand new colony
+                // after they pressed CARRY ON would look like the save had been lost.
+                Debug.LogWarning("[MainMenu] nothing to carry on with.");
+                if (_continueButton is not null)
+                {
+                    _continueButton.interactable = false;
+                }
+
+                return;
+            }
+
+            _sceneLoader.Load(_firstRunScene);
         }
 
         private void OnNewRun()

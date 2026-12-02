@@ -51,6 +51,10 @@ namespace ZombieGame.UI
         [SerializeField]
         private Text? _points;
 
+        [Tooltip("What the six numbers and the trait add up to, in plain percentages.")]
+        [SerializeField]
+        private Text? _effects;
+
         [Tooltip("The trait picker.")]
         [SerializeField]
         private PickerRow? _trait;
@@ -97,6 +101,11 @@ namespace ZombieGame.UI
             {
                 _creation = new CharacterCreation();
             }
+
+            // Handed over as this screen comes up, which is before anything on the menu can ask
+            // for a saved game. A character read back out of a save file arrives as a sheet and
+            // no more; without the catalogue there is nothing to work out what it is worth.
+            _creation.Knows(_catalogue);
 
             foreach (CharacterPartRow row in _rows)
             {
@@ -240,7 +249,7 @@ namespace ZombieGame.UI
                 return;
             }
 
-            _creation.Make(_creator.Sheet);
+            _creation.Make(_creator.Sheet, _catalogue);
 
             // A run cannot start as two people. The roster's own presenter refuses to start
             // without a pick, so the pick is cleared here rather than fought over there.
@@ -319,6 +328,34 @@ namespace ZombieGame.UI
             {
                 _points.text = $"POINTS LEFT  {_creator.PointsLeft}";
             }
+
+            DrawEffects();
+        }
+
+        /// <summary>
+        /// What this character is actually worth, as a percentage of an ordinary one.
+        /// </summary>
+        /// <remarks>
+        /// The one line on this screen that answers "what did any of that do?". Without it the
+        /// player is spending twenty points and picking a trait on the strength of two
+        /// sentences of flavour, which is how a character sheet ends up feeling decorative.
+        /// Worked out from the same curve the game plays with, so the number here is the number
+        /// in the zone and not a second guess at it.
+        /// </remarks>
+        private void DrawEffects()
+        {
+            if (_effects == null)
+            {
+                return;
+            }
+
+            if (_catalogue == null)
+            {
+                _effects.text = string.Empty;
+                return;
+            }
+
+            _effects.text = Knacks.Line(_catalogue.AptitudeFor(_creator.Sheet));
         }
 
         private void DrawPicks()

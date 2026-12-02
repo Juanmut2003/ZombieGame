@@ -73,6 +73,24 @@ namespace ZombieGame.Editor.Art
         // line was ticked off.
         private static readonly Color32 CardMark = new(255, 255, 255, 255);
 
+        // The defence structures. Three readable materials rather than three shades of grey:
+        // which fence a plot is ringed with has to be legible from across the ground, because
+        // it is the difference between a wave that gets in and one that does not.
+        private static readonly Color32 WoodBody = new(104, 78, 52, 255);
+        private static readonly Color32 WoodAccent = new(138, 106, 70, 255);
+        private static readonly Color32 IronBody = new(62, 68, 74, 255);
+        private static readonly Color32 IronAccent = new(118, 128, 136, 255);
+        /// <summary>Drawn white so the lot overlay can tint it.</summary>
+        private static readonly Color32 LotMark = new(255, 255, 255, 255);
+
+        // The hammer on the button that opens the build bar: a wooden shaft and a steel head,
+        // which is the whole of why it is two colours rather than one silhouette.
+        private static readonly Color32 ToolBody = new(126, 96, 62, 255);
+        private static readonly Color32 ToolAccent = new(186, 192, 198, 255);
+
+        private static readonly Color32 GateBody = new(92, 84, 60, 255);
+        private static readonly Color32 GateAccent = new(176, 158, 104, 255);
+
         /// <summary>
         /// Every placeholder the project ships, with the folder each one belongs in.
         /// </summary>
@@ -104,10 +122,32 @@ namespace ZombieGame.Editor.Art
                     "swing_arc", 128, 128, PlaceholderShape.SwingArc, SwingBody, SwingAccent)),
                 ("FX", new PlaceholderSpriteSpec(
                     "bullet", 24, 8, PlaceholderShape.Bullet, BulletBody, BulletAccent)),
+                // The marks on an empty building lot. White, both of them: the overlay tints
+                // them green, and a sprite that carried its own green could not also be the
+                // brighter green of the lot under the cursor.
+                ("FX", new PlaceholderSpriteSpec(
+                    "lot_plus", 64, 64, PlaceholderShape.Plus, LotMark, LotMark)),
+                ("FX", new PlaceholderSpriteSpec(
+                    "lot_edge", 8, 8, PlaceholderShape.Solid, LotMark, LotMark)),
                 ("FX", new PlaceholderSpriteSpec(
                     "extraction_pad", 192, 192, PlaceholderShape.ExtractionPad, ExitBody, ExitAccent)),
                 ("Items", new PlaceholderSpriteSpec(
                     "placeholder_crate", 64, 64, PlaceholderShape.Box, CrateBody, CrateAccent)),
+                // The defence structures of PROJECT.md 4.2.4. Named the way the building
+                // catalogue looks its sprites up, so dropping a real drawing in beside them
+                // under the same name is the whole of replacing these.
+                ("Buildings", new PlaceholderSpriteSpec(
+                    "building_wooden fence_1", 64, 64, PlaceholderShape.RailFence,
+                    WoodBody, WoodAccent)),
+                ("Buildings", new PlaceholderSpriteSpec(
+                    "building_metal fence_1", 64, 64, PlaceholderShape.SpikedFence,
+                    IronBody, IronAccent)),
+                ("Buildings", new PlaceholderSpriteSpec(
+                    "building_gate_1", 64, 64, PlaceholderShape.RailFence, GateBody, GateAccent)),
+                ("Buildings", new PlaceholderSpriteSpec(
+                    "building_watchtower_1", 128, 128, PlaceholderShape.Box, WoodBody, IronAccent)),
+                ("UI", new PlaceholderSpriteSpec(
+                    "ui_hammer", 64, 64, PlaceholderShape.Hammer, ToolBody, ToolAccent)),
                 ("UI", new PlaceholderSpriteSpec(
                     "ui_wheel_wedge", 256, 256, PlaceholderShape.WheelWedge, WheelBody, WheelEdge)),
                 ("UI", new PlaceholderSpriteSpec(

@@ -162,22 +162,6 @@ namespace ZombieGame.Base
             return place;
         }
 
-        private BuildingView? Find(int id)
-        {
-            if (_built == null)
-            {
-                return null;
-            }
-
-            foreach (BuildingView view in _built.GetComponentsInChildren<BuildingView>(true))
-            {
-                if (view.Id == id)
-                {
-                    return view;
-                }
-            }
-
-            return null;
-        }
+        private BuildingView? Find(int id) => BuildingViews.Find(_built, id);
     }
 }

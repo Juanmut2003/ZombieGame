@@ -84,6 +84,36 @@ namespace ZombieGame.Core.Config
         [Min(0.5f)]
         private float _laneSpread = 2f;
 
+        [Tooltip("Food taken by each zombie still standing when the plot is overrun.")]
+        [SerializeField]
+        [Min(0)]
+        private int _foodLostPerBreach = 3;
+
+        [Tooltip("Materials wrecked by each zombie still standing when the plot is overrun.")]
+        [SerializeField]
+        [Min(0)]
+        private int _materialsLostPerBreach = 2;
+
+        [Tooltip("Hit points one zombie chews out of a wall it is pressed against, per second.")]
+        [SerializeField]
+        [Min(0f)]
+        private float _wallChewPerSecond = 5f;
+
+        [Tooltip("Materials to mend one hit point of a damaged structure. PROJECT.md 4.2.4.")]
+        [SerializeField]
+        [Min(0f)]
+        private float _mendCostPerHitPoint = 0.2f;
+
+        [Tooltip("Seconds between the shots of somebody posted on a watchtower.")]
+        [SerializeField]
+        [Min(0.05f)]
+        private float _guardShotSeconds = 1.1f;
+
+        [Tooltip("How much health the MC comes round with after going down. PROJECT.md 3.4.")]
+        [SerializeField]
+        [Range(0.05f, 1f)]
+        private float _reviveFraction = 0.25f;
+
         [Header("Health")]
         [Tooltip("Full health for the squad. Roughly a dozen bites, so being surrounded is fatal and one mistake is not.")]
         [SerializeField]
@@ -302,6 +332,42 @@ namespace ZombieGame.Core.Config
 
         /// <summary>How far along the lane a wave is scattered as it walks in.</summary>
         public float LaneSpread => _laneSpread;
+
+        /// <summary>Food each zombie still standing takes when the plot is overrun.</summary>
+        public int FoodLostPerBreach => _foodLostPerBreach;
+
+        /// <summary>Materials each zombie still standing wrecks when the plot is overrun.</summary>
+        public int MaterialsLostPerBreach => _materialsLostPerBreach;
+
+        /// <summary>How much health the MC comes round with after going down.</summary>
+        /// <summary>
+        /// Hit points one zombie chews out of a wall it is pressed against, per second.
+        /// </summary>
+        /// <remarks>
+        /// Per second rather than per bite: a body shoving against a fence in a crowd of thirty
+        /// is not taking turns, and a cooldown per zombie would make the wall's life depend on
+        /// how the crowd happened to shuffle. Five a second means one zombie needs a quarter of
+        /// a minute on a wooden fence and six of them get through it in two seconds, which is
+        /// what makes a ring buy time rather than safety.
+        /// </remarks>
+        public float WallChewPerSecond => _wallChewPerSecond;
+
+        /// <summary>Materials to mend one hit point of a damaged structure.</summary>
+        public float MendCostPerHitPoint => _mendCostPerHitPoint;
+
+        /// <summary>
+        /// Seconds between the shots of somebody posted on a watchtower. PROJECT.md 4.2.4.
+        /// </summary>
+        /// <remarks>
+        /// The guard's own rhythm rather than the gun's cooldown, and much slower than it. A
+        /// pistol fires four times a second in the player's hands because the player is holding
+        /// the trigger down and deciding when to stop; a survivor on a platform in the dark is
+        /// picking targets, and a tower that put out the player's rate of fire for free would
+        /// end the night by itself.
+        /// </remarks>
+        public float GuardShotSeconds => _guardShotSeconds;
+
+        public float ReviveFraction => _reviveFraction;
 
         /// <summary>What pottering about multiplies walking speed by.</summary>
         public float StrollSpeedFactor => _strollSpeedFactor;

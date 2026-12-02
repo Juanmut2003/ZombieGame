@@ -204,6 +204,12 @@ namespace ZombieGame.Base
             if (run is not null)
             {
                 run.DayPassed();
+
+                // Written down and then written out. The end of a day is the one moment the
+                // colony is settled — nobody is mid-haul, nothing is half-placed — which is
+                // why the game saves here and offers no save button of its own.
+                run.Capture(_siteView.Site, Colony, DaysLived);
+                ColonySaves.Keep();
             }
 
             DayResolved?.Invoke(LastReport);

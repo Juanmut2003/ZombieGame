@@ -25,6 +25,7 @@ namespace ZombieGame.Editor.Scenes
     public static class MissionSceneBuilder
     {
         private const string DepotMissionPath = "Assets/_Project/Data/Missions/DepotRun.asset";
+        private const string FarmMissionPath = "Assets/_Project/Data/Missions/FarmRun.asset";
         private const string TownMissionPath = "Assets/_Project/Data/Missions/TownRun.asset";
         private const string CrateSprite = "Assets/_Project/Art/Sprites/Items/placeholder_crate.png";
         private const string PadSprite = "Assets/_Project/Art/Sprites/FX/extraction_pad.png";
@@ -35,6 +36,7 @@ namespace ZombieGame.Editor.Scenes
         {
             BuildTown();
             BuildDepot();
+            BuildFarm();
         }
 
         /// <summary>(Re)builds the town, which is the zone a new player starts in.</summary>
@@ -60,6 +62,23 @@ namespace ZombieGame.Editor.Scenes
                 "Strip the depot and get out through the yard",
                 suppliesWanted: 6,
                 zombies: 18);
+
+        /// <summary>(Re)builds the farmstead: open ground with two buildings on it.</summary>
+        /// <remarks>
+        /// Fewer supplies than the town and fewer zombies, because the map hides almost nothing:
+        /// what makes this one hard is the distance between the two places worth looting and the
+        /// scrub either side of the track they are reached across.
+        /// </remarks>
+        [MenuItem("ZombieGame/Scenes/Build Farm Mission")]
+        public static void BuildFarm() =>
+            BuildZone(
+                ProjectScenes.MissionFarm,
+                ZoneMaps.Farm,
+                FarmMissionPath,
+                "Farm Run",
+                "Strip the farmhouse and the barn, then leave by the north track",
+                suppliesWanted: 6,
+                zombies: 16);
 
         /// <summary>
         /// Assembles one mission zone: a drawn map, the shared systems, and what makes it a run.

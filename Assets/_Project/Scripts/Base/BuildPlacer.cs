@@ -57,6 +57,28 @@ namespace ZombieGame.Base
         /// </summary>
         public bool Barred { get; set; }
 
+        /// <summary>
+        /// Whether the player is in build mode: the shelf is open and the lots are shown.
+        /// </summary>
+        /// <remarks>
+        /// Set by the build shelf, which is the thing that knows whether it is open. It lives
+        /// here rather than on the shelf because what reads it is the overlay that draws the
+        /// lots on the ground, and the plot may not reach into the HUD for an answer.
+        /// It is not the same as holding something: the lots are shown from the moment the
+        /// hammer is pressed, which is exactly when the player wants to see where they could put
+        /// a thing before choosing which thing to put there.
+        /// </remarks>
+        public bool Planning { get; set; }
+
+        /// <summary>
+        /// The lot the pointer is over, or one whose <c>Exists</c> is false.
+        /// </summary>
+        /// <remarks>
+        /// Kept for the overlay, so the lot under the cursor can be drawn brighter than the rest
+        /// without a second raycast and a second piece of the same arithmetic.
+        /// </remarks>
+        public BuildLot LotUnderPointer { get; private set; }
+
         /// <summary>What the site last said about where the building is being held.</summary>
         public PlacementVerdict LastVerdict { get; private set; } = PlacementVerdict.OutsideTheSite;
 
@@ -117,30 +139,37 @@ namespace ZombieGame.Base
 
             ReadKeys();
 
+            if (!TryPointer(out Vector2 pointer) || Site is null)
+            {
+                _ghost?.Hide();
+                LotUnderPointer = default;
+                return;
+            }
+
+            BuildSite site = Site;
+
+            // Worked out whether or not anything is in hand, because the overlay draws the lot
+            // under the cursor brighter from the moment the hammer is pressed.
+            Vector2Int under = site.CellAt(pointer);
+            LotUnderPointer = site.LotAt(under.x, under.y);
+
             if (Holding == null)
             {
                 _ghost?.Hide();
                 return;
             }
 
-            if (!TryPointer(out Vector2 pointer))
-            {
-                _ghost?.Hide();
-                return;
-            }
-
-            BuildSite? site = Site;
-            if (site is null)
-            {
-                return;
-            }
-
             BuildingFootprint footprint = HeldFootprint;
-            Vector2Int cell = site.CornerUnder(pointer, footprint);
+            Vector2Int cell = CellFor(site, pointer, footprint);
             LastVerdict = Judge(footprint, cell);
 
+            // Green means it will go down. While the pointer is on something the HUD answers —
+            // a slot of the build shelf, a button, the task card — the click never reaches the
+            // ground, so the ghost says no there however good the ground underneath is.
             _ghost?.Show(
-                Holding.Sprite, site.CentreOf(cell, footprint), LastVerdict == PlacementVerdict.Ok);
+                Holding.Sprite,
+                site.CentreOf(cell, footprint),
+                LastVerdict == PlacementVerdict.Ok && !OverTheHud);
 
             // A click that landed on the HUD was meant for the HUD. Without this, pressing a
             // button on the building menu also drops a shed on the ground behind it.
@@ -167,7 +196,33 @@ namespace ZombieGame.Base
             Hold((uint)index < (uint)_catalogue.Length ? _catalogue[index] : null);
 
         /// <summary>
-        /// Puts what is being held down, with its middle as near this point as the grid allows.
+        /// Where what is being held would stand if it were put down at this point.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.6. A building goes in the middle of the lot the pointer is over, not
+        /// under the pointer: the lot is the unit of placement, so the ghost snaps to it and the
+        /// player can see which one they are about to fill from anywhere inside it. With no lot
+        /// under the pointer it falls back to the cursor, so the ghost is still somewhere to look
+        /// at while the line underneath says there is no lot there.
+        /// A fence is placed where the mouse is, cell by cell, which is the only way to draw a
+        /// line with one.
+        /// </remarks>
+        public Vector2Int CellFor(BuildSite site, Vector2 world, BuildingFootprint footprint)
+        {
+            if (Holding == null || !Holding.NeedsALot)
+            {
+                return site.CornerUnder(world, footprint);
+            }
+
+            Vector2Int under = site.CellAt(world);
+            BuildLot lot = site.LotAt(under.x, under.y);
+            return lot.Exists && lot.Fits(footprint)
+                ? lot.CornerFor(footprint)
+                : site.CornerUnder(world, footprint);
+        }
+
+        /// <summary>
+        /// Puts what is being held down, on the lot under this point or at the point itself.
         /// </summary>
         /// <returns>True when something went up.</returns>
         public bool PlaceAt(Vector2 world)
@@ -179,7 +234,7 @@ namespace ZombieGame.Base
             }
 
             BuildingFootprint footprint = HeldFootprint;
-            Vector2Int cell = site.CornerUnder(world, footprint);
+            Vector2Int cell = CellFor(site, world, footprint);
             LastVerdict = Judge(footprint, cell);
 
             if (LastVerdict != PlacementVerdict.Ok)
@@ -237,7 +292,13 @@ namespace ZombieGame.Base
                 return PlacementVerdict.OutsideTheSite;
             }
 
-            PlacementVerdict ground = site.Check(footprint, cell);
+            // Two different questions, because there are two kinds of thing being held. A
+            // building is asked about the lot its cell falls inside; a fence is asked about the
+            // cells themselves, and is refused on any ground a lot has claimed.
+            PlacementVerdict ground = Holding.NeedsALot
+                ? site.CheckLot(site.LotAt(cell.x, cell.y).Number, footprint)
+                : site.CheckOffTheLots(footprint, cell);
+
             if (ground != PlacementVerdict.Ok)
             {
                 return ground;

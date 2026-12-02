@@ -13,5 +13,9 @@ MonoBehaviour:
   m_Name: Trait_IronStomach
   m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.TraitDefinition
   _displayName: Iron Stomach
-  _upside: Eats what there is. Spoiled food never makes you ill.
-  _downside: Eats more of it. Your rations run out faster than anybody else's.
+  _upside: Eats what there is and keeps going. You last longer than you should.
+  _downside: Slow to settle afterwards. Your wind comes back grudgingly.
+  _boosts: 2
+  _boost: 0.18
+  _costs: 3
+  _cost: 0.12

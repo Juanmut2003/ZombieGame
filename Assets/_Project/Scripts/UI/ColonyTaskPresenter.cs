@@ -145,7 +145,7 @@ namespace ZombieGame.UI
 
             if (_raidLabel != null)
             {
-                _raidLabel.text = offered ? "RAID TOWN" : "BACK TOMORROW";
+                _raidLabel.text = offered ? "HIT THE ROAD" : "BACK TOMORROW";
             }
         }
     }

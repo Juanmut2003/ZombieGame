@@ -13,5 +13,9 @@ MonoBehaviour:
   m_Name: Trait_LightSleeper
   m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.TraitDefinition
   _displayName: Light Sleeper
-  _upside: 'Wakes at the first noise: night attacks never catch you asleep.'
-  _downside: Rests badly. Stamina comes back slower after a night at the base.
+  _upside: Never properly out. You get your wind back faster than anyone.
+  _downside: And never properly rested. There is less of it to begin with.
+  _boosts: 3
+  _boost: 0.18
+  _costs: 2
+  _cost: 0.12

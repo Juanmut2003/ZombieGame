@@ -18,9 +18,22 @@ namespace ZombieGame.Base
         /// <summary>What the child carrying the drawing is called.</summary>
         public const string BodyName = "Body";
 
+        /// <summary>What a structure the wave has been through looks like: flat, grey, gone.</summary>
+        private static readonly Color Rubble = new(0.36f, 0.34f, 0.31f, 0.7f);
+
+        /// <summary>What a structure down to its last hit point looks like.</summary>
+        private static readonly Color Chewed = new(0.62f, 0.4f, 0.34f, 1f);
+
         [Tooltip("The sprite to draw. Defaults to the one on the Body child.")]
         [SerializeField]
         private SpriteRenderer? _renderer;
+
+        [Tooltip(
+            "How much of a structure has to be chewed away before the damaged drawing is used, "
+            + "where one is whole and zero is rubble.")]
+        [SerializeField]
+        [Range(0f, 1f)]
+        private float _hurtBelow = 0.6f;
 
         private readonly BoxCollider2D?[] _walls = new BoxCollider2D?[BuildingWalls.Count];
 
@@ -55,7 +68,7 @@ namespace ZombieGame.Base
             // Before the drawing, and never behind the same guard: a building with no sprite yet
             // is still a building, and one that can be walked through is worse than an invisible
             // one.
-            Occupy(building.Footprint);
+            Occupy(building);
             Name(building);
 
             FindTheRenderer();
@@ -78,6 +91,8 @@ namespace ZombieGame.Base
             // it the right way round.
             _renderer.sortingOrder =
                 SortingBands.ForStructure(centre.y - (building.Footprint.Height * 0.5f));
+
+            Wear(building);
         }
 
         /// <summary>
@@ -118,13 +133,21 @@ namespace ZombieGame.Base
         /// before the wall is. The cells are the truth — they are what the plot refuses to build
         /// on, and now also what nobody walks through.
         /// </remarks>
-        private void Occupy(BuildingFootprint footprint)
+        private void Occupy(PlacedBuilding building)
         {
+            BuildingFootprint footprint = building.Footprint;
             Footprint = footprint;
+
+            // Rubble stops nobody. The wave is through it, and the colony walks over what is
+            // left on its way to the gap — a fence that still blocked the plot after it had
+            // fallen would hand the player a wall they could neither use nor get rid of.
+            bool stands = !building.IsRubble && building.Shape != BuildingShape.Gate;
 
             for (int i = 0; i < _walls.Length; i++)
             {
-                WallSegment wall = BuildingWalls.Segment(footprint, i);
+                WallSegment wall = building.HasDoor
+                    ? BuildingWalls.Segment(footprint, i)
+                    : Slab(footprint, i);
 
                 if (_walls[i] == null)
                 {
@@ -138,7 +161,7 @@ namespace ZombieGame.Base
 
                 // A stretch with nothing in it — the front wall of a one-wide shed, which is all
                 // doorway — is switched off rather than left as a box of size zero.
-                box.enabled = wall.Exists;
+                box.enabled = wall.Exists && stands;
                 if (!wall.Exists)
                 {
                     continue;
@@ -147,6 +170,86 @@ namespace ZombieGame.Base
                 box.offset = wall.Offset;
                 box.size = wall.Size;
             }
+        }
+
+        /// <summary>
+        /// A structure with no way through it: one box over the whole footprint.
+        /// </summary>
+        /// <remarks>
+        /// A fence is not a room. Drawn as one it would have a doorway cut out of the middle of
+        /// every single cell, and a plot ringed with fences would be a plot ringed with holes.
+        /// The first stretch is the slab and the other four are nothing, so that the boxes a
+        /// building already carries are reused and a fence improved into a metal one does not
+        /// leave the wooden one's wall standing inside it.
+        /// </remarks>
+        private static WallSegment Slab(BuildingFootprint footprint, int index) =>
+            index == 0
+                ? new WallSegment(Vector2.zero, new Vector2(footprint.Width, footprint.Height))
+                : new WallSegment(Vector2.zero, Vector2.zero);
+
+        /// <summary>
+        /// Shows what the wave has taken out of it: darker as it is chewed, grey once it is
+        /// through.
+        /// </summary>
+        /// <remarks>
+        /// A drawing where there is one, and a tint where there is not. Every structure in the
+        /// game would otherwise need a damaged version of itself drawn before any of this could
+        /// be seen at all, so the tint stays as the answer for anything nobody has painted
+        /// twice — it is a stand-in for cracks and a hole, and it is deliberately obvious: a
+        /// player deciding whether to spend the morning mending has to be able to read the ring
+        /// from across the plot.
+        /// A drawing is left its own colour. Tinting a splintered tower on top of the
+        /// splintering would say the same thing twice and make the better art look worse.
+        /// </remarks>
+        private void Wear(PlacedBuilding building)
+        {
+            if (_renderer == null)
+            {
+                return;
+            }
+
+            Sprite? worn = Worn(building, _hurtBelow);
+            if (worn != null)
+            {
+                _renderer.sprite = worn;
+                _renderer.color = Color.white;
+
+                // Again, because a damaged drawing need not be the size of the whole one: a
+                // fallen tower is wider and shorter than a standing one.
+                LineItUp();
+                return;
+            }
+
+            if (building.IsRubble)
+            {
+                _renderer.color = Rubble;
+                return;
+            }
+
+            _renderer.color = Color.Lerp(Chewed, Color.white, building.Standing);
+        }
+
+        /// <summary>
+        /// The drawing for how much of this is left, or null when nobody has painted one.
+        /// </summary>
+        /// <remarks>
+        /// Static and handed its threshold, so which drawing belongs to which amount of damage
+        /// can be read off in a test without a scene, a renderer or a plot.
+        /// </remarks>
+        public static Sprite? Worn(PlacedBuilding building, float hurtBelow)
+        {
+            BuildingLevel? rung = building.Rung;
+            if (rung is null || !building.TakesDamage)
+            {
+                return null;
+            }
+
+            if (building.IsRubble)
+            {
+                return rung.WreckedSprite;
+            }
+
+            return building.Standing <= hurtBelow ? rung.HurtSprite : null;
         }
 
         private void Name(PlacedBuilding building)

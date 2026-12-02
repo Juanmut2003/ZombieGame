@@ -246,6 +246,87 @@ namespace ZombieGame.AI
         }
 
         /// <summary>
+        /// Lets whoever has reached one of several people take a bite out of them.
+        /// </summary>
+        /// <remarks>
+        /// The crowd version of <see cref="BiteAt"/>, for a base at night. Each zombie bites
+        /// whoever it is hunting, so a wave spread across the plot hurts several people in the
+        /// same step rather than taking turns.
+        /// </remarks>
+        /// <param name="quarries">The people, in the same order they were perceived in.</param>
+        /// <param name="deltaSeconds">How much time has passed.</param>
+        /// <param name="hurt">Damage done to each of them, written in the same order.</param>
+        /// <param name="kinds">What kind of damage each of them took.</param>
+        public void BiteEach(
+            ReadOnlySpan<Quarry> quarries,
+            float deltaSeconds,
+            Span<float> hurt,
+            Span<DamageType> kinds)
+        {
+            if (hurt.Length < quarries.Length || kinds.Length < quarries.Length)
+            {
+                throw new ArgumentException(
+                    "There has to be room to report a bite for every quarry.", nameof(hurt));
+            }
+
+            for (int i = 0; i < quarries.Length; i++)
+            {
+                hurt[i] = 0f;
+                kinds[i] = DamageType.Sharp;
+            }
+
+            for (int i = 0; i < Count; i++)
+            {
+                ref ZombieState state = ref _states[i];
+                if (state.BiteTimer > 0f)
+                {
+                    state.BiteTimer = Mathf.Max(0f, state.BiteTimer - deltaSeconds);
+                    continue;
+                }
+
+                if (state.Behaviour != ZombieBehaviour.Chasing || state.Quarry == 0)
+                {
+                    continue;
+                }
+
+                int which = IndexOfQuarry(quarries, state.Quarry);
+                if (which < 0)
+                {
+                    continue;
+                }
+
+                ZombieBite bite = _bites[i];
+                float reach = state.Radius + quarries[which].Radius + bite.Reach;
+                if ((quarries[which].Position - state.Position).sqrMagnitude > reach * reach)
+                {
+                    continue;
+                }
+
+                state.BiteTimer = bite.Seconds;
+                if (bite.Damage <= 0f)
+                {
+                    continue;
+                }
+
+                hurt[which] += bite.Damage;
+                kinds[which] = bite.Type;
+            }
+        }
+
+        private static int IndexOfQuarry(ReadOnlySpan<Quarry> quarries, int ownerId)
+        {
+            for (int i = 0; i < quarries.Length; i++)
+            {
+                if (quarries[i].OwnerId == ownerId)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
         /// Finds a zombie that could be taken down quietly from <paramref name="from"/>.
         /// </summary>
         /// <remarks>
@@ -565,6 +646,159 @@ namespace ZombieGame.AI
         }
 
         /// <summary>
+        /// Works out which of several people each zombie can see, and which one it goes for.
+        /// </summary>
+        /// <remarks>
+        /// The crowd version of <see cref="Perceive(Vector2, float, ILineOfSight, float)"/>. Each
+        /// zombie takes the nearest person it can actually see; one that can see nobody keeps
+        /// whoever it was last hunting, so losing sight of somebody round a corner leaves it
+        /// walking to where they were rather than instantly switching to a stranger across
+        /// the plot.
+        /// The expensive test stays expensive only where it has to be: the cone is geometry and
+        /// rules out almost everybody, and the wall check runs for the survivors already inside
+        /// a zombie's cone. A plot holds a handful of people, so that is a handful of checks for
+        /// the few zombies with anyone in front of them at all.
+        /// </remarks>
+        /// <param name="quarries">Everybody who can be hunted. An empty list blinds the horde.</param>
+        /// <param name="lineOfSight">What blocks sight. Null means nothing does.</param>
+        /// <returns>How many zombies can see somebody.</returns>
+        public int Perceive(ReadOnlySpan<Quarry> quarries, ILineOfSight? lineOfSight = null)
+        {
+            ILineOfSight sight = lineOfSight ?? OpenLineOfSight.Instance;
+            int seen = 0;
+
+            for (int i = 0; i < Count; i++)
+            {
+                ref ZombieState zombie = ref _states[i];
+
+                int bestOwner = 0;
+                Vector2 bestAt = default;
+                float bestDistance = float.MaxValue;
+
+                for (int q = 0; q < quarries.Length; q++)
+                {
+                    Quarry quarry = quarries[q];
+                    float distance = (quarry.Position - zombie.Position).sqrMagnitude;
+                    if (distance >= bestDistance)
+                    {
+                        continue;
+                    }
+
+                    ZombieSenses senses = quarry.Visibility >= 1f
+                        ? _senses[i]
+                        : new ZombieSenses(
+                            _senses[i].ViewDistance * quarry.Visibility,
+                            _senses[i].ViewHalfAngleDegrees,
+                            _senses[i].HearingRadius,
+                            _senses[i].ListenSeconds);
+
+                    if (!PerceptionMath.InViewCone(
+                            zombie.Position, zombie.Look, quarry.Position, quarry.Radius, senses)
+                        || !sight.IsClear(zombie.Position, quarry.Position))
+                    {
+                        continue;
+                    }
+
+                    bestOwner = quarry.OwnerId;
+                    bestAt = quarry.Position;
+                    bestDistance = distance;
+                }
+
+                zombie.SeesTarget = bestOwner != 0;
+                if (bestOwner == 0)
+                {
+                    continue;
+                }
+
+                zombie.Quarry = bestOwner;
+                zombie.QuarryAt = bestAt;
+                seen++;
+            }
+
+            return seen;
+        }
+
+        /// <summary>
+        /// Turns what each zombie can see of a crowd into what it does about it.
+        /// </summary>
+        /// <remarks>
+        /// The crowd version of <see cref="Decide(Vector2, float)"/>, and the same rules: chase
+        /// what you can see, walk to where you last saw it when you cannot, give up after a
+        /// while. The only difference is that "it" is this zombie's own quarry.
+        /// Call it after the matching <see cref="Perceive(ReadOnlySpan{Quarry}, ILineOfSight)"/>
+        /// and before <see cref="Tick"/>.
+        /// </remarks>
+        /// <returns>How many are chasing somebody.</returns>
+        public int Decide(ReadOnlySpan<Quarry> quarries, float deltaSeconds)
+        {
+            int chasing = 0;
+
+            for (int i = 0; i < Count; i++)
+            {
+                ref ZombieState zombie = ref _states[i];
+                ZombieInstincts instincts = _instincts[i];
+
+                // Whoever they were hunting is no longer standing. Forgotten here rather than
+                // chased to an empty patch of ground for the next ten seconds.
+                if (zombie.Quarry != 0 && IndexOfQuarry(quarries, zombie.Quarry) < 0)
+                {
+                    zombie.Quarry = 0;
+                    zombie.SeesTarget = false;
+                }
+
+                if (zombie.SeesTarget && zombie.Quarry != 0)
+                {
+                    zombie.Behaviour = ZombieBehaviour.Chasing;
+                    zombie.BehaviourTimer = instincts.GiveUpSeconds;
+                    zombie.LastKnown = zombie.QuarryAt;
+                    zombie.Destination = EdgeOf(zombie.QuarryAt, zombie);
+                    zombie.SpeedFactor = 1f;
+                    chasing++;
+                    continue;
+                }
+
+                zombie.BehaviourTimer -= deltaSeconds;
+                bool arrived = (zombie.Destination - zombie.Position).sqrMagnitude
+                               <= instincts.ArriveDistance * instincts.ArriveDistance;
+
+                switch (zombie.Behaviour)
+                {
+                    case ZombieBehaviour.Chasing:
+                    case ZombieBehaviour.Investigating:
+                        zombie.Destination = zombie.LastKnown;
+                        zombie.SpeedFactor = 1f;
+                        if (zombie.BehaviourTimer <= 0f || arrived)
+                        {
+                            GiveUp(ref zombie, instincts);
+                        }
+
+                        break;
+
+                    case ZombieBehaviour.Wandering:
+                        zombie.SpeedFactor = instincts.WanderSpeedFactor;
+                        if (zombie.BehaviourTimer <= 0f || arrived)
+                        {
+                            Rest(ref zombie, instincts);
+                        }
+
+                        break;
+
+                    default:
+                        zombie.Destination = zombie.Position;
+                        zombie.SpeedFactor = instincts.WanderSpeedFactor;
+                        if (zombie.BehaviourTimer <= 0f)
+                        {
+                            Wander(ref zombie, instincts);
+                        }
+
+                        break;
+                }
+            }
+
+            return chasing;
+        }
+
+        /// <summary>
         /// Which zombies could hear a noise, as a count. Who reacts is the next step's problem.
         /// </summary>
         /// <param name="origin">Where the noise came from.</param>
@@ -812,6 +1046,12 @@ namespace ZombieGame.AI
             {
                 ref ZombieState zombie = ref _states[i];
 
+                // Last step's wall is not this step's. Cleared before the early exits below,
+                // so a zombie that has stopped walking stops chewing as well — otherwise one
+                // that was shoved up against a fence and then given nowhere to go would keep
+                // eating it from a standstill.
+                zombie.Blocked = false;
+
                 // Before any of the early exits below: a zombie standing still still has to stop
                 // flashing.
                 if (zombie.HitFlash > 0f)
@@ -875,7 +1115,13 @@ namespace ZombieGame.AI
                 // destination still has to give way to the one walking into it.
                 if (push == Vector2.zero && step >= distance)
                 {
-                    zombie.Position = Slide(zombie.Position, toTarget, zombie.Radius, solid);
+                    zombie.Position = Slide(
+                        zombie.Position,
+                        toTarget,
+                        zombie.Radius,
+                        solid,
+                        out zombie.Blocked,
+                        out zombie.BlockedAt);
                     zombie.Velocity = Vector2.zero;
                 }
                 else
@@ -892,8 +1138,13 @@ namespace ZombieGame.AI
                     }
 
                     zombie.Velocity = desired;
-                    zombie.Position =
-                        Slide(zombie.Position, desired * deltaSeconds, zombie.Radius, solid);
+                    zombie.Position = Slide(
+                        zombie.Position,
+                        desired * deltaSeconds,
+                        zombie.Radius,
+                        solid,
+                        out zombie.Blocked,
+                        out zombie.BlockedAt);
                     direction = desired.sqrMagnitude > 0.000001f ? desired.normalized : direction;
                 }
 
@@ -944,14 +1195,28 @@ namespace ZombieGame.AI
         /// The probe is offset by the body's radius, so a zombie stops with its shoulder against
         /// the wall rather than with its centre inside it.
         /// </remarks>
-        private static Vector2 Slide(Vector2 from, Vector2 step, float radius, IWallMap walls)
+        private static Vector2 Slide(
+            Vector2 from,
+            Vector2 step,
+            float radius,
+            IWallMap walls,
+            out bool blocked,
+            out Vector2 blockedAt)
         {
             Vector2 moved = from;
+            blocked = false;
+            blockedAt = from;
 
             if (step.x != 0f)
             {
                 float x = moved.x + step.x;
-                if (!walls.IsSolid(new Vector2(x + (Math.Sign(step.x) * radius), moved.y)))
+                var probe = new Vector2(x + (Math.Sign(step.x) * radius), moved.y);
+                if (walls.IsSolid(probe))
+                {
+                    blocked = true;
+                    blockedAt = probe;
+                }
+                else
                 {
                     moved.x = x;
                 }
@@ -960,7 +1225,16 @@ namespace ZombieGame.AI
             if (step.y != 0f)
             {
                 float y = moved.y + step.y;
-                if (!walls.IsSolid(new Vector2(moved.x, y + (Math.Sign(step.y) * radius))))
+                var probe = new Vector2(moved.x, y + (Math.Sign(step.y) * radius));
+                if (walls.IsSolid(probe))
+                {
+                    // The spot it walked into, and not the other one: a body sliding along a
+                    // wall diagonally is refused on one axis every step, and the axis it was
+                    // actually stopped on is the one whoever owns the wall needs to hear about.
+                    blocked = true;
+                    blockedAt = probe;
+                }
+                else
                 {
                     moved.y = y;
                 }
@@ -1086,12 +1360,16 @@ namespace ZombieGame.AI
         /// </remarks>
         private Vector2 AwayFromTarget(in ZombieState zombie)
         {
-            if (!_hasTarget)
+            // Its own quarry where it has one, so that a wave spread across a plot is shoved out
+            // of the person each zombie actually walked into rather than out of whoever the
+            // horde happens to hold as its single target.
+            bool hunting = zombie.Quarry != 0;
+            if (!hunting && !_hasTarget)
             {
                 return Vector2.zero;
             }
 
-            Vector2 away = zombie.Position - _target;
+            Vector2 away = zombie.Position - (hunting ? zombie.QuarryAt : _target);
             float distance = away.magnitude;
             float touching = zombie.Radius + TargetRadius;
 

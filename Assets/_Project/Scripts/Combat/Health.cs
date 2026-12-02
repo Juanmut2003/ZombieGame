@@ -147,6 +147,29 @@ namespace ZombieGame.Combat
         }
 
         /// <summary>
+        /// Brings somebody back on their feet, badly.
+        /// </summary>
+        /// <remarks>
+        /// The decision <see cref="Heal"/> refuses to make. PROJECT.md §3.4: on Survival the MC
+        /// going down is a severe injury and a long recovery, not the end of the run, and this
+        /// is what that costs them in the moment — they stand up, but nowhere near whole.
+        /// Nothing is raised. Coming round is not being hurt and not dying, and a listener
+        /// watching for either would be wrong about both.
+        /// </remarks>
+        /// <param name="fraction">How much of their health they come round with, above zero.</param>
+        /// <returns>False when they were not dead to begin with.</returns>
+        public bool Revive(float fraction)
+        {
+            if (IsAlive)
+            {
+                return false;
+            }
+
+            Current = Math.Max(0.01f, Math.Min(1f, fraction)) * Maximum;
+            return true;
+        }
+
+        /// <summary>
         /// Puts the health back to full without raising anything. For reusing a pooled body, not
         /// for reviving someone in play.
         /// </summary>

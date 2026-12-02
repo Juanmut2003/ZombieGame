@@ -22,15 +22,28 @@ namespace ZombieGame.Editor.Content
         private const string Folder = "Assets/_Project/Data/Characters/Creation";
         private const string RulesPath = Folder + "/CreationRules.asset";
         private const string CataloguePath = Folder + "/CreationCatalogue.asset";
+        private const string CurvePath = Folder + "/AptitudeCurve.asset";
 
         private readonly struct Trait
         {
-            public Trait(string id, string name, string upside, string downside)
+            public Trait(
+                string id,
+                string name,
+                string upside,
+                string downside,
+                Knack boosts,
+                float boost,
+                Knack costs,
+                float cost)
             {
                 Id = id;
                 Name = name;
                 Upside = upside;
                 Downside = downside;
+                Boosts = boosts;
+                Boost = boost;
+                Costs = costs;
+                Cost = cost;
             }
 
             public string Id { get; }
@@ -40,6 +53,14 @@ namespace ZombieGame.Editor.Content
             public string Upside { get; }
 
             public string Downside { get; }
+
+            public Knack Boosts { get; }
+
+            public float Boost { get; }
+
+            public Knack Costs { get; }
+
+            public float Cost { get; }
         }
 
         private readonly struct Past
@@ -119,6 +140,7 @@ namespace ZombieGame.Editor.Content
 
             var serialized = new SerializedObject(catalogue);
             serialized.FindProperty("_rules").objectReferenceValue = rules;
+            serialized.FindProperty("_curve").objectReferenceValue = Curve();
             Fill(serialized.FindProperty("_traits"), traits);
             Fill(serialized.FindProperty("_backgrounds"), pasts);
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -162,34 +184,89 @@ namespace ZombieGame.Editor.Content
             return rules;
         }
 
+        /// <summary>
+        /// What a point of an attribute is worth once the character is being played.
+        /// </summary>
+        /// <remarks>
+        /// Written only on the first run, like the creation rules: these decide whether twenty
+        /// spent points are a decision or a formality, and a rebuild that reset them would undo
+        /// a tuning pass. The weights are deliberately uneven. Speed moves least, because a
+        /// character who is a sixth faster than the game was built around walks past hazards the
+        /// zone was spaced for; stamina and damage move most, because they are felt in a fight
+        /// and recovered from.
+        /// </remarks>
+        private static AptitudeCurve Curve()
+        {
+            AptitudeCurve? curve = AssetDatabase.LoadAssetAtPath<AptitudeCurve>(CurvePath);
+            if (curve != null)
+            {
+                return curve;
+            }
+
+            curve = ScriptableObject.CreateInstance<AptitudeCurve>();
+            AssetDatabase.CreateAsset(curve, CurvePath);
+
+            var serialized = new SerializedObject(curve);
+            serialized.FindProperty("_ordinary").intValue = 5;
+            serialized.FindProperty("_least").floatValue = 0.6f;
+            serialized.FindProperty("_most").floatValue = 1.6f;
+
+            var weights = new (Knack Knack, float PerPoint)[]
+            {
+                (Knack.MeleeDamage, 0.07f),
+                (Knack.MoveSpeed, 0.035f),
+                (Knack.StaminaPool, 0.08f),
+                (Knack.StaminaRecovery, 0.06f),
+                (Knack.Searching, 0.08f),
+            };
+
+            SerializedProperty array = serialized.FindProperty("_weights");
+            array.arraySize = weights.Length;
+            for (int i = 0; i < weights.Length; i++)
+            {
+                SerializedProperty line = array.GetArrayElementAtIndex(i);
+                line.FindPropertyRelative("Knack").enumValueIndex = (int)weights[i].Knack;
+                line.FindPropertyRelative("PerPoint").floatValue = weights[i].PerPoint;
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return curve;
+        }
+
         private static List<TraitDefinition> Traits()
         {
             var table = new[]
             {
                 new Trait(
                     "Trait_LightSleeper", "Light Sleeper",
-                    "Wakes at the first noise: night attacks never catch you asleep.",
-                    "Rests badly. Stamina comes back slower after a night at the base."),
+                    "Never properly out. You get your wind back faster than anyone.",
+                    "And never properly rested. There is less of it to begin with.",
+                    Knack.StaminaRecovery, 0.18f, Knack.StaminaPool, 0.12f),
                 new Trait(
                     "Trait_IronStomach", "Iron Stomach",
-                    "Eats what there is. Spoiled food never makes you ill.",
-                    "Eats more of it. Your rations run out faster than anybody else's."),
+                    "Eats what there is and keeps going. You last longer than you should.",
+                    "Slow to settle afterwards. Your wind comes back grudgingly.",
+                    Knack.StaminaPool, 0.18f, Knack.StaminaRecovery, 0.12f),
                 new Trait(
                     "Trait_Hemophobia", "Hemophobia",
-                    "Avoids the mess: you loot faster, because you do not linger.",
-                    "The sight of blood shakes you. Aim suffers while you are wounded."),
+                    "You do not linger over the mess, so you are through a room quicker.",
+                    "And you do not commit to a swing either. Your blows land soft.",
+                    Knack.Searching, 0.15f, Knack.MeleeDamage, 0.15f),
                 new Trait(
                     "Trait_PackRat", "Pack Rat",
-                    "Carries more than anybody should be able to.",
-                    "Moves slower with a full pack, and will not leave anything behind."),
+                    "You never walk past anything. Searching comes quickly to you.",
+                    "And you never put any of it down. You are slower for the weight.",
+                    Knack.Searching, 0.15f, Knack.MoveSpeed, 0.10f),
                 new Trait(
-                    "Trait_Steady", "Steady Hands",
-                    "A gun sits still in your hands. Shots land where you meant them.",
-                    "Slow to draw. The first shot of a fight takes longer to come."),
+                    "Trait_Bruiser", "Bruiser",
+                    "You hit like a falling door.",
+                    "Built for it, not for running. You are heavy on your feet.",
+                    Knack.MeleeDamage, 0.18f, Knack.MoveSpeed, 0.10f),
                 new Trait(
-                    "Trait_Loner", "Loner",
-                    "Works better alone: no morale lost from a thin colony.",
-                    "Survivors you lead take longer to trust you."),
+                    "Trait_LightFooted", "Light-Footed",
+                    "Quick across open ground, which is where the open ground gets you killed.",
+                    "There is nothing behind your swing.",
+                    Knack.MoveSpeed, 0.12f, Knack.MeleeDamage, 0.15f),
             };
 
             var written = new List<TraitDefinition>(table.Length);
@@ -207,6 +284,10 @@ namespace ZombieGame.Editor.Content
                 serialized.FindProperty("_displayName").stringValue = trait.Name;
                 serialized.FindProperty("_upside").stringValue = trait.Upside;
                 serialized.FindProperty("_downside").stringValue = trait.Downside;
+                serialized.FindProperty("_boosts").enumValueIndex = (int)trait.Boosts;
+                serialized.FindProperty("_boost").floatValue = trait.Boost;
+                serialized.FindProperty("_costs").enumValueIndex = (int)trait.Costs;
+                serialized.FindProperty("_cost").floatValue = trait.Cost;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 written.Add(asset);
             }

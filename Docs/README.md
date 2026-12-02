@@ -14,6 +14,27 @@ expect — see CLAUDE.md §4.
 from above, roof strip along the top, steps or a door at the bottom centre. A sprite is exactly as
 many cells as the building's footprint (64 px to the cell).
 
+`Buildings/watchtower_sheet.webp` — eight towers on a 4×2 grid of 500 px cells, alpha already cut.
+The top row is four front elevations; the bottom row is one view straight down onto the platform
+and then three three-quarter views, whole, battered and collapsed.
+
+**How it was cut**, since the next damaged building will be the same job: only the three
+three-quarter views are taken, because they are the view the rest of the buildings are drawn in —
+above and in front at once. One crop box is used for all three, the union of their bounding boxes,
+so the three frames share a scale and a baseline and the tower does not jump when the wave gets
+into it; it is scaled down bicubic (this is painted art, not pixel art at 1:1) into a 128×128
+canvas — the watchtower stands on 2×2 cells, and a building's picture in this project is exactly
+as big as the ground it claims, which a play-mode test enforces. The tower is taller than it is
+wide, so it is fitted by height and comes out 108 px across, centred, with the grass at its feet
+on the bottom edge: undistorted, with a little clear ground either side of its legs rather than a
+squashed tower filling the square. They landed as `building_watchtower_1.png`,
+`building_watchtower_1_hurt.png` and `building_watchtower_1_wrecked.png` — the `_hurt` and
+`_wrecked` suffixes are what `BuildingCatalogueBuilder` looks for beside any building's drawing,
+so giving the farm damaged art is two files and a rebuild, with no code at all.
+The front elevations and the platform-from-above frame are not cut. Nothing in the game draws a
+building from the front, and the platform view is what a tower would look like if the camera were
+directly overhead, which it is not.
+
 ## Characters
 
 | Sheet | What it is | Where it could go |
@@ -86,3 +107,84 @@ they are simply not parts. See PROJECT.md §4.7.
 furniture, shelving, barrels, rubble and scrub, on a magenta key colour that has to be removed when
 the set is cut. Enough to dress zone interiors and the ground around the plot; the fence row is the
 obvious upgrade for the site's own perimeter, which currently borrows the town set's garden fencing.
+
+## The map of Europe
+
+The strategic map is one painted picture, not a tilemap. It arrived as a pack —
+`Docs/europe_regions.json` is the pack's own data file, kept as the provenance of everything
+below — and the art lives in `Assets/_Project/Art/Sprites/UI/Map/`:
+
+- `europe_map.png` — the map, 1200×828, painted three screen pixels to the art pixel. It is shown
+  at a third of that, so one art pixel is one reference pixel and the map is drawn at the same
+  scale as everything else in the game. Any other size resamples pixel art into a smear.
+- `europe_highlight_<region>.png` — one overlay per region: a faint wash over exactly that
+  region's land and a hard line around its coast. The map scene hangs all five over the picture
+  and switches on whichever region the chosen place belongs to.
+- `europe_mask.png` — never drawn. One flat colour per region, black for the sea, read to answer
+  "what is under this point". It is the only texture in the project imported readable, and it is
+  read only by the EditMode test that checks no pin has ended up in the water or filed under the
+  wrong region.
+
+### Why a place is a longitude and a latitude
+
+The picture was painted through a projection: `x = (lon − 15°) × cos(lat)`, scaled into a frame
+running from −25 to 28.6 across and from 71.6°N down to 34.6°N. `MapProjection` is that formula
+as an asset, so a node stores only where it is, and both its pin and the drive to it fall out of
+that. The consequence worth keeping: a range cannot disagree with the pin it belongs to, which is
+the one error on a map that nobody catches by looking at it.
+
+Cities that have a landmark painted on them use the coordinates the painting used, which are
+nudged a degree or so off the real spot to give the sprite room. A pin belongs on the thing the
+player can see, so the pin follows the painting rather than the atlas.
+
+### Two steps, one picture
+
+There are no per-region map images in the pack — only a `submap_<id>` field naming one. Rather
+than wait for five more paintings, the region view is the same picture: magnified by a whole
+number and slid so the region fills the window. The structure is what matters, and real regional
+art can replace the crop later without changing any of it.
+
+How it is put together in the scene:
+
+- **Map Window** crops. Magnified three times the continent is far wider than the screen, and
+  without something cutting it off Portugal would be drawn over the trip panel.
+- **Europe** is the picture, and the five region washes are its children, because they are map
+  art and have to move and magnify with the coastline they trace.
+- **Markers** is a second layer over the window that nothing magnifies. Region names, place dots
+  and place names live here and are *placed*, never scaled: a pin has to stay the size of a pin
+  at every magnification. Both layers are driven from the same two numbers — the frame's centre
+  and the whole-number zoom — so they cannot drift apart.
+
+Each region's zoom is worked out rather than typed: the largest whole number at which the
+region's frame still fits the window. Today that is 4 for the British Isles and Scandinavia, 5
+for Iberia, 3 for Central Europe and 2 for the East, whose two places are a thousand km apart.
+
+## What a character sheet is worth
+
+For a long time the creator was decorative: a player spent twenty points, picked a trait and chose
+a past, and not one number in the game moved. The piece that closes that is small on purpose.
+
+`Aptitude` turns a `CharacterSheet` into one multiplier per **knack** — melee damage, speed,
+stamina pool, stamina recovery, searching. Systems never see an attribute or a trait; they
+multiply their own balanced number by one float in `Awake` and are otherwise untouched:
+
+| System | Reads |
+|--------|-------|
+| `CharacterStamina` | pool and regeneration, from Endurance |
+| `CharacterMovement` | walk speed, from Agility |
+| `PlayerMelee` | what a swing does, from Strength |
+| `PlayerInteractor` | how fast a container gives up, from Perception |
+
+Three rules hold it together. Everything is a multiplier **around one**, so an ordinary character
+plays exactly as the game is tuned and no system needs rebalancing around this. What a point is
+worth lives in the `AptitudeCurve` asset, never in C#. And a knack is only added once something
+actually reads it — a list of fine-sounding aptitudes nothing asks about is the same empty promise
+as an attribute nothing reads.
+
+`PlayerAptitude.For(gameObject)` answers "is this the player's character?" in one place, the same
+way the stamina bar already does it: the character with a `PlayerInputReader` on it. Survivors, a
+zone opened straight from the editor and tests with no services all come back ordinary.
+
+Intellect and Charisma drive nothing yet, and the creator **says so on the row**. An `EditMode`
+test pins that down, so when crafting or trade arrives the test fails and the label comes off in
+the same change.

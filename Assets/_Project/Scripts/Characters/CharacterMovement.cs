@@ -1,6 +1,7 @@
 #nullable enable
 using UnityEngine;
 using ZombieGame.Core.Config;
+using ZombieGame.Core.Roster;
 
 namespace ZombieGame.Characters
 {
@@ -66,8 +67,16 @@ namespace ZombieGame.Characters
                 _balance = BalanceConfig.CreateDefault();
             }
 
+            // Agility is spent on the walk, which the sprint is a multiple of, so a quick
+            // character is quick at both. Acceleration is left alone: how fast somebody gets
+            // up to speed is how the controls feel, and a character who takes longer to respond
+            // does not read as slow, it reads as broken.
+            Aptitude aptitude = PlayerAptitude.For(gameObject);
+
             _settings = new MovementSettings(
-                _balance.WalkSpeed, _balance.SprintMultiplier, _balance.Acceleration);
+                _balance.WalkSpeed * aptitude.MoveSpeed,
+                _balance.SprintMultiplier,
+                _balance.Acceleration);
             _sprintCostPerSecond = _balance.SprintStaminaPerSecond;
         }
 

@@ -79,13 +79,22 @@ namespace ZombieGame.Tests.PlayMode
             return null!;
         }
 
-        private void Put(BuildingDefinition what, Vector2 middle)
+        /// <summary>Puts a building on one of the plot's lots, by its number.</summary>
+        /// <remarks>
+        /// By lot rather than by world position, because a position is now only meaningful in
+        /// terms of the lot it falls inside: a test that aimed at a point would start failing the
+        /// day somebody moved the lots a cell, for no reason the failure would explain.
+        /// </remarks>
+        private void Put(BuildingDefinition what, int lot)
         {
+            BuildSite site = _placer.Site!;
+            Vector2 middle = site.Lot(lot).CentreFrom(site.Origin);
+
             _placer.Hold(what);
             Assert.That(
                 _placer.PlaceAt(middle),
                 Is.True,
-                $"{what.DisplayName} would not go down at {middle} — "
+                $"{what.DisplayName} would not go down on lot {lot} — "
                 + $"the site said {_placer.LastVerdict}");
             _placer.Hold(null);
         }
@@ -93,10 +102,10 @@ namespace ZombieGame.Tests.PlayMode
         [UnityTest]
         public IEnumerator AColonyWithBedsAFarmAndAWellLivesThroughFiveDays()
         {
-            // Along the left of the plot, clear of the blocked forecourt in the bottom corner.
-            Put(Of(BuildingCategory.Barracks), new Vector2(1f, 5f));
-            Put(Of(BuildingCategory.Farm), new Vector2(5f, 5f));
-            Put(Well(), new Vector2(8.5f, 1f));
+            // Three of the plot's six lots, in the front row.
+            Put(Of(BuildingCategory.Barracks), 1);
+            Put(Of(BuildingCategory.Farm), 2);
+            Put(Well(), 3);
             yield return null;
 
             Assert.That(GameServices.TryGet(out BuildSite? site), Is.True);
@@ -160,9 +169,9 @@ namespace ZombieGame.Tests.PlayMode
             // The same five days, the same buildings, nobody put to work. The test above only
             // means something if not doing the jobs fails, and this is the shape of that
             // failure: the stores fall every day with nothing coming in to meet them.
-            Put(Of(BuildingCategory.Barracks), new Vector2(1f, 5f));
-            Put(Of(BuildingCategory.Farm), new Vector2(5f, 5f));
-            Put(Well(), new Vector2(8.5f, 1f));
+            Put(Of(BuildingCategory.Barracks), 1);
+            Put(Of(BuildingCategory.Farm), 2);
+            Put(Well(), 3);
             yield return null;
 
             int food = _stores.AmountOf(ResourceKind.Food);

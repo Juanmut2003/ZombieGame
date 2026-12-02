@@ -123,6 +123,56 @@ namespace ZombieGame.Editor.Scenes
             "#########################",
         };
 
+
+        /// <summary>
+        /// The farmstead: a track between two fields, a farmhouse and a barn.
+        /// </summary>
+        /// <remarks>
+        /// The second handcrafted zone, and deliberately the opposite of the town. The town is
+        /// a grid of streets where every corner hides something; this is open ground with two
+        /// buildings on it, so the trouble is visible from a long way off and the decision is
+        /// whether to cross the field or take the track.
+        /// The track runs the length of the map with the squad at one end and the way out at
+        /// the other, which makes the whole run reversible: everything worth carrying is off to
+        /// one side, so going in is a detour and coming out is the same road back.
+        /// The fields are scrub. They hide whoever walks into them and stop nobody, which cuts
+        /// both ways — it is the only cover on the map and the only place something can be
+        /// standing that cannot be seen.
+        /// </remarks>
+        public static string[] Farm { get; } =
+        {
+﻿            "################################################",
+            "#ggggggggggggggggggggprXrpggggggggggggggggggggg#",
+            "#ggggggggggggggggggggprrrpggggggggggggggggggggg#",
+            "#gtttttttttttttttttggprrrpgggtttttttttttttttttg#",
+            "#gtttttttttttttttttggprrrpgggtttttttttttttttttg#",
+            "#gtttttttttttttttttggprrrpgggtttttttttttttttttg#",
+            "#gtttttttttttttttttggprZrpgggtttttttttttttttttg#",
+            "#gtttttttttttttttttggprrrpgggtttttttttttttttttg#",
+            "#gtttttttttttttttttggprrrpgggtttttttttttttttttg#",
+            "#ggffffffGffffffgggggprrrpggggggggggggggggggggg#",
+            "#ggpppppppppppppgggggprrrpggggggwwwwwwwwwwwwwgg#",
+            "#ggp####OOO####pgggggprrrpggggggw...........wgg#",
+            "#ggp#.........#pggggglrrrpppppppw..L........wgg#",
+            "#ggp#.L.......#pgggggprrrpppppppw........L..wgg#",
+            "#ggp#....Z....#pgggggprrrpppppppw...........wgg#",
+            "#ggp#......L..#pgggggprrrpppppppw.....Z.....wgg#",
+            "#ggp#.........#pgggggprrrpppppppw.Z.L.....L.wgg#",
+            "#ggp#####.#####pgggggprrrpppppppw...........wgg#",
+            "#ggppppppsppppppgggggprrrpppZpppwwwAA..wwwwwwgg#",
+            "#ggggggggggggggggggggpcccpppppppgbggggggggggggg#",
+            "#gttttttttttttttttggglrrrpggggggggggggggggggggg#",
+            "#gttttttttttttttttgggprrrpgggggtttttttttttttttg#",
+            "#gttttttttttttttttgggprrrpggLggtttttttttttttttg#",
+            "#gttttttttttttttttgggprrrpgggggtttttttttttttttg#",
+            "#gttttttttttttttttgggprZrpgggggtttttttttttttttg#",
+            "#gttttttttttttttttgggprrrpgggggtttttttttttttttg#",
+            "#gttttttttttttttttgggprrrpgggggtttttttttttttttg#",
+            "#ggggggggggggggggggggprrrpggggggggggggggggggggg#",
+            "#ggggggggggggggggggggprPrpggggggggggggggggggggg#",
+            "################################################",
+        };
+
         /// <summary>A plain walled room of the given size, for the sandbox.</summary>
         public static string[] EmptyRoom(int width, int height)
         {

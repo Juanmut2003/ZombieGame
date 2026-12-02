@@ -2,6 +2,7 @@
 using UnityEngine;
 using ZombieGame.Core;
 using ZombieGame.Core.Events;
+using ZombieGame.Core.Roster;
 using ZombieGame.Missions;
 
 namespace ZombieGame.Characters
@@ -31,6 +32,9 @@ namespace ZombieGame.Characters
 
         private readonly Collider2D[] _nearby = new Collider2D[8];
         private ContactFilter2D _filter;
+
+        /// <summary>How fast this character gets through a container, against an ordinary one.</summary>
+        private float _quickness = 1f;
         private EventBus? _bus;
         private LootContainer? _busy;
         private string _lastPrompt = string.Empty;
@@ -38,8 +42,16 @@ namespace ZombieGame.Characters
         /// <summary>What is being searched right now, if anything.</summary>
         public LootContainer? Searching => _busy;
 
-        private void Awake() =>
+        private void Awake()
+        {
             _filter = new ContactFilter2D { useTriggers = true, useLayerMask = false };
+
+            // Perception is spent on how fast a container gives up what is in it, not on what
+            // comes out of it. A sharp-eyed character gets through a building quicker, which is
+            // worth real time when the noise meter is climbing; making them find more as well
+            // would turn one attribute into the loot stat.
+            _quickness = PlayerAptitude.For(gameObject).Searching;
+        }
 
         private void Start() => GameServices.TryGet(out _bus);
 
@@ -66,7 +78,7 @@ namespace ZombieGame.Characters
                 return;
             }
 
-            target.Advance(Time.deltaTime);
+            target.Advance(Time.deltaTime * _quickness);
             Prompt(target.IsEmpty ? string.Empty : "Searching", target.SearchFraction);
         }
 

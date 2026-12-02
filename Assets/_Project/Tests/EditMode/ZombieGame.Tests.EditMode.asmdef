@@ -14,7 +14,8 @@
         "ZombieGame.Missions",
         "ZombieGame.Audio",
         "ZombieGame.Base",
-        "ZombieGame.Economy"
+        "ZombieGame.Economy",
+        "ZombieGame.World"
     ],
     "includePlatforms": [
         "Editor"

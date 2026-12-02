@@ -45,6 +45,10 @@ namespace ZombieGame.UI
         [SerializeField]
         private NightWatch? _night;
 
+        [Tooltip("Where the night writes, up where a mission writes its objective.")]
+        [SerializeField]
+        private Text? _nightLine;
+
         private readonly StringBuilder _text = new();
 
         /// <summary>What the roster currently says. For tests.</summary>
@@ -166,13 +170,20 @@ namespace ZombieGame.UI
 
             // While they are on the plot there is one thing worth saying, and it is how many are
             // left. Yesterday's harvest can wait until morning.
+            // It goes up where a mission writes its objective, not along the bottom: the bottom
+            // of a night belongs to the health and stamina bars, and the day line ran straight
+            // through the stamina label.
             if (_night != null && _night.IsNight)
             {
                 _text.Clear();
                 _text.Append("NIGHT ").Append(_night.Night);
                 _text.Append("   ").Append(_night.Left).Append(" STILL STANDING");
                 _text.Append("   HOLD THE PLOT");
-                _day.text = _text.ToString();
+
+                if (_nightLine != null)
+                {
+                    _nightLine.text = _text.ToString();
+                }
 
                 if (_endDay != null)
                 {
@@ -180,6 +191,11 @@ namespace ZombieGame.UI
                 }
 
                 return;
+            }
+
+            if (_nightLine != null && _nightLine.text.Length > 0)
+            {
+                _nightLine.text = string.Empty;
             }
 
             if (_endDay != null && !_endDay.interactable)
@@ -195,6 +211,57 @@ namespace ZombieGame.UI
 
             DayReport report = _colony.LastReport;
             _text.Clear();
+
+            // The plot was lost, which outranks everything else that happened. Said in what it
+            // cost rather than as a verdict: a larder that is suddenly empty with no explanation
+            // reads as a bug, and the player has to know going down was what did it.
+            if (_night != null && _night.Overrun)
+            {
+                _text.Append("OVERRUN   ");
+                if (_night.FoodLost > 0 || _night.MaterialsLost > 0)
+                {
+                    _text.Append("THEY TOOK ").Append(_night.FoodLost).Append(" FOOD AND ")
+                        .Append(_night.MaterialsLost).Append(" SALVAGE   ");
+                }
+            }
+
+            // Before the day's figures, because it is the only thing on this line that cannot
+            // be worked out again tomorrow. A colony that loses somebody in the dark and is
+            // told about it in a number of workers is a colony that has lost nobody.
+            if (_night != null && _night.Taken.Count > 0)
+            {
+                _text.Append("THE NIGHT TOOK ");
+                for (int i = 0; i < _night.Taken.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        _text.Append(i == _night.Taken.Count - 1 ? " AND " : ", ");
+                    }
+
+                    _text.Append(_night.Taken[i].ToUpperInvariant());
+                }
+
+                _text.Append("   ");
+            }
+
+            // What the ring cost, after who it cost. A hole in a fence is news the player has
+            // to act on in the morning, because it is still a hole when the sun goes down.
+            if (_night != null && _night.Wrecked.Count > 0)
+            {
+                _text.Append("THEY CHEWED THROUGH ");
+                for (int i = 0; i < _night.Wrecked.Count; i++)
+                {
+                    if (i > 0)
+                    {
+                        _text.Append(i == _night.Wrecked.Count - 1 ? " AND " : ", ");
+                    }
+
+                    _text.Append(_night.Wrecked[i].ToUpperInvariant());
+                }
+
+                _text.Append("   ");
+            }
+
             _text.Append("DAY ").Append(_colony.DaysLived);
             _text.Append("   ").Append(report.Worked).Append(" WORKED, ")
                 .Append(report.Idle).Append(" IDLE");

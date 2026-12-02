@@ -59,6 +59,7 @@ namespace ZombieGame.Editor.Art
                 "road_rubble",
                 "road_rubble",
                 "road_manhole",
+                "road_drain",
                 "road_blood");
 
         /// <summary>The painted line down the middle of a street, which is a whole tile here.</summary>
@@ -69,6 +70,54 @@ namespace ZombieGame.Editor.Art
                 across ? "town_line_across" : "town_line_along",
                 Tile.ColliderType.None,
                 across ? 90f : 0f);
+
+        /// <summary>
+        /// The edge of the carriageway, turned to face the way the street runs.
+        /// </summary>
+        /// <remarks>
+        /// One asset per rotation rather than a matrix on the tilemap, for the same reason as
+        /// <see cref="Flipped"/>: every tile here is locked against being transformed where it
+        /// is used. The name carries the turn, so the four of them are four assets and not four
+        /// copies of one.
+        /// </remarks>
+        internal static Tile? Kerb(bool verge, int turns) =>
+            Turned(verge ? "road_kerb_grass" : "road_kerb_line", turns, Tile.ColliderType.None);
+
+        /// <summary>A kerb turning a corner, drawn with its corner to the north-west.</summary>
+        internal static Tile? RoadCurve(int turns) =>
+            Turned("road_curve", turns, Tile.ColliderType.None);
+
+        /// <summary>A crossing of two lanes a single cell wide, corners and all.</summary>
+        internal static Tile[] RoadJunction() =>
+            Set(Tiles, Tile.ColliderType.None, "road_tee", "road_junction");
+
+        /// <summary>The lower edge of a roof, drawn with its gutter to the south.</summary>
+        internal static Tile? Eave(int turns) =>
+            Turned("roof_eave", turns, Tile.ColliderType.Grid);
+
+        /// <summary>The top of a roof, drawn running north to south.</summary>
+        internal static Tile? Ridge(int turns) =>
+            Turned("roof_ridge", turns, Tile.ColliderType.Grid);
+
+        /// <summary>The line from a corner up to the ridge, drawn from the north-west.</summary>
+        internal static Tile? Hip(int turns) =>
+            Turned("roof_ridge_diagonal", turns, Tile.ColliderType.Grid);
+
+        /// <summary>The end of a ridge, drawn pointing south.</summary>
+        internal static Tile? Gable(int turns) =>
+            Turned("roof_gable", turns, Tile.ColliderType.Grid);
+
+        /// <summary>One tile, turned a quarter of the way round at a time.</summary>
+        private static Tile? Turned(string spriteName, int turns, Tile.ColliderType colliderType)
+        {
+            int quarter = ((turns % 4) + 4) % 4;
+            return One(
+                Tiles,
+                spriteName,
+                quarter == 0 ? $"town_{spriteName}" : $"town_{spriteName}_turn{quarter}",
+                colliderType,
+                quarter * 90f);
+        }
 
         /// <summary>Floors indoors.</summary>
         internal static Tile[] Floor() =>
@@ -94,12 +143,120 @@ namespace ZombieGame.Editor.Art
         /// Everywhere else the building is roof. That one rule is the difference between a town of
         /// houses and a town of grey rectangles.
         /// </remarks>
+        /// <remarks>
+        /// A set rather than one tile. A terrace is the one place in a town where the same
+        /// drawing repeats twenty times in a row, and twenty identical windows read as a
+        /// rendering fault rather than as a street — the same reason the grass has three
+        /// variants. Boarded, cracked and ivied windows are rare enough to be weathering.
+        /// </remarks>
         internal static Tile[] Facade() =>
-            Set(Tiles, Tile.ColliderType.Grid, "facade_brick_window_b");
+            Set(
+                Tiles,
+                Tile.ColliderType.Grid,
+                "facade_brick_window_a",
+                "facade_brick_window_b",
+                "facade_brick_window_a",
+                "facade_brick_window_b",
+                "facade_brick_cracked",
+                "facade_brick_boarded",
+                "facade_brick_ivy");
+
+        /// <summary>The upright post where a brick front ends, drawn facing right.</summary>
+        internal static Tile[] FacadeCorner() =>
+            Set(Tiles, Tile.ColliderType.Grid, "facade_brick_corner");
+
+        /// <summary>The same post for the other end of the run.</summary>
+        internal static Tile[] FacadeCornerFlipped() =>
+            Flipped("facade_brick_corner");
+
+        /// <summary>The front of a timber house: the same job in the other material.</summary>
+        internal static Tile[] TimberFacade() =>
+            Set(
+                Tiles,
+                Tile.ColliderType.Grid,
+                "facade_siding_window_a",
+                "facade_siding_window_b",
+                "facade_siding_window_c");
+
+        /// <summary>The upright post where a timber front ends.</summary>
+        internal static Tile[] TimberCorner() =>
+            Set(Tiles, Tile.ColliderType.Grid, "facade_siding_corner");
+
+        /// <summary>The same post for the other end of the run.</summary>
+        internal static Tile[] TimberCornerFlipped() =>
+            Flipped("facade_siding_corner");
+
+        /// <summary>
+        /// One tile, turned over left to right.
+        /// </summary>
+        /// <remarks>
+        /// Its own asset rather than a transform set on the tilemap, because every tile this
+        /// project makes is created with <c>LockTransform</c> and a tilemap silently ignores a
+        /// matrix set on a locked tile. One mirrored asset is also one drawing fewer for anybody
+        /// to keep in step with the other.
+        /// </remarks>
+        private static Tile[] Flipped(string spriteName)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{Tiles}/town_{spriteName}.png");
+            if (sprite is null)
+            {
+                return System.Array.Empty<Tile>();
+            }
+
+            Tile? tile = TileAssetFactory.GetOrCreate(
+                sprite,
+                $"town_{spriteName}_flipped",
+                Tile.ColliderType.Grid,
+                Color.white,
+                Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(-1f, 1f, 1f)));
+
+            return tile is null ? System.Array.Empty<Tile>() : new[] { tile };
+        }
+
+        /// <summary>A roller shutter wide enough to drive through, when it is open.</summary>
+        internal static Tile[] Garage() =>
+            Set(Tiles, Tile.ColliderType.Grid, "facade_garage");
+
+        /// <summary>
+        /// A roof the weather has been through: cracked, holed, or taken by ivy.
+        /// </summary>
+        /// <remarks>
+        /// Placed by hand and never scattered. Sprinkled along a terrace these read as faults in
+        /// the drawing; put on one house they read as the house nobody has lived in for a year,
+        /// which is the whole point of having them.
+        /// </remarks>
+        internal static Tile[] RuinedRoof() =>
+            Set(
+                Tiles,
+                Tile.ColliderType.Grid,
+                "roof_cracked",
+                "roof_hole",
+                "roof_ivy_a",
+                "roof_ivy_b");
 
         /// <summary>The way into a house.</summary>
         internal static Tile[] Doorway() =>
             Set(Tiles, Tile.ColliderType.None, "facade_door");
+
+        /// <summary>Steps up to a door, which are walked over rather than round.</summary>
+        internal static Tile[] Steps() =>
+            Set(Tiles, Tile.ColliderType.None, "steps");
+
+        /// <summary>A zebra crossing: road, painted.</summary>
+        internal static Tile[] Crossing() =>
+            Set(Tiles, Tile.ColliderType.None, "road_crossing");
+
+        /// <summary>The gap in a fence the colony walks through.</summary>
+        internal static Tile[] Gate() =>
+            Set(Tiles, Tile.ColliderType.None, "fence_gate");
+
+        /// <summary>Wheelie bins, which block an alley as well as anything else does.</summary>
+        internal static Tile[] Bins() =>
+            Set(Props, Tile.ColliderType.Grid, "bins");
+
+        /// <summary>A street light, dead like everything else.</summary>
+        internal static Tile[] LampPost() =>
+            Set(Props, Tile.ColliderType.Grid, "lamp_post");
 
         /// <summary>
         /// Scrub: walked through, and the zone loses sight of whoever is in it.

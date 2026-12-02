@@ -3,6 +3,7 @@ using UnityEngine;
 using ZombieGame.Combat;
 using ZombieGame.Core;
 using ZombieGame.Core.Events;
+using ZombieGame.Core.Roster;
 using ZombieGame.Waves;
 
 namespace ZombieGame.Characters
@@ -45,6 +46,9 @@ namespace ZombieGame.Characters
         private float _cooldownRemaining;
         private int _actorId;
 
+        /// <summary>What this character's swings are worth against an ordinary person's.</summary>
+        private float _might = 1f;
+
         /// <summary>
         /// The melee weapon in hand, or null when the slot in hand is something else.
         /// </summary>
@@ -74,6 +78,12 @@ namespace ZombieGame.Characters
         {
             _facing = GetComponent<CharacterFacing>();
             _actorId = ActorIds.Next();
+
+            // Strength is spent on what a swing does, not on what it costs. Making a strong
+            // character's swings cheaper as well would compound: they would hit harder and hit
+            // more often, and the attribute would stop being a choice and start being the
+            // answer.
+            _might = PlayerAptitude.For(gameObject).MeleeDamage;
         }
 
         // Start, not Awake: the bootstrap registers the bus in its own Awake, and which of the
@@ -124,7 +134,7 @@ namespace ZombieGame.Characters
                 range: weapon.Range,
                 halfAngleDegrees: weapon.HalfAngleDegrees,
                 maxTargets: weapon.MaxTargets,
-                damage: weapon.CreateDamage(_actorId));
+                damage: weapon.CreateDamage(_actorId, _might));
 
             _bus?.Publish(swing);
 

@@ -59,7 +59,12 @@ namespace ZombieGame.UI
         {
             if (_label != null)
             {
-                _label.text = CharacterAttributes.Label(_attribute);
+                // Said out loud on the two that drive nothing yet. A player spending points on
+                // Charisma because the other four clearly do something has been misled by the
+                // screen, and the screen is the only thing that can tell them.
+                _label.text = Knacks.Idle(_attribute)
+                    ? $"{CharacterAttributes.Label(_attribute)}  (NOT YET)"
+                    : CharacterAttributes.Label(_attribute);
             }
 
             if (_value != null)

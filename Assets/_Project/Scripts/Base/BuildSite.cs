@@ -23,6 +23,7 @@ namespace ZombieGame.Base
         private readonly bool[] _blocked;
         private readonly int[] _occupant;
         private readonly List<PlacedBuilding> _buildings = new();
+        private readonly List<BuildLot> _lots = new();
         private int _nextId = 1;
 
         /// <param name="origin">The world position of the bottom-left cell's corner.</param>
@@ -57,6 +58,143 @@ namespace ZombieGame.Base
 
         /// <summary>Everything standing on the site, in the order it went up.</summary>
         public IReadOnlyList<PlacedBuilding> Buildings => _buildings;
+
+        /// <summary>Every building lot on the site, in the order it was marked out.</summary>
+        public IReadOnlyList<BuildLot> Lots => _lots;
+
+        /// <summary>
+        /// Marks out a place where a building may stand. PROJECT.md 4.2.6.
+        /// </summary>
+        /// <remarks>
+        /// Lots are laid out when the site is, not while it is being played: a plot whose places
+        /// to build could appear and vanish is a plot the player cannot plan on. Overlapping
+        /// lots are refused rather than tidied, because two lots over the same ground means one
+        /// building can take the other's room and the whole promise of a lot is that nothing can.
+        /// </remarks>
+        /// <returns>The lot's number, or zero when it does not fit or overlaps another.</returns>
+        public int AddLot(Vector2Int cell, BuildingFootprint footprint)
+        {
+            for (int row = 0; row < footprint.Height; row++)
+            {
+                for (int column = 0; column < footprint.Width; column++)
+                {
+                    int x = cell.x + column;
+                    int y = cell.y + row;
+                    if (!Holds(x, y) || LotAt(x, y).Exists)
+                    {
+                        return 0;
+                    }
+                }
+            }
+
+            var lot = new BuildLot(_lots.Count + 1, cell, footprint);
+            _lots.Add(lot);
+            return lot.Number;
+        }
+
+        /// <summary>The lot this cell belongs to, or one whose <c>Exists</c> is false.</summary>
+        public BuildLot LotAt(int column, int row)
+        {
+            foreach (BuildLot lot in _lots)
+            {
+                if (lot.Holds(column, row))
+                {
+                    return lot;
+                }
+            }
+
+            return default;
+        }
+
+        /// <summary>One lot by its number, or one whose <c>Exists</c> is false.</summary>
+        public BuildLot Lot(int number) =>
+            number >= 1 && number <= _lots.Count ? _lots[number - 1] : default;
+
+        /// <summary>Which building is standing on a lot, or zero while it is free.</summary>
+        public int StandingOn(int number)
+        {
+            BuildLot lot = Lot(number);
+            if (!lot.Exists)
+            {
+                return 0;
+            }
+
+            for (int row = 0; row < lot.Footprint.Height; row++)
+            {
+                for (int column = 0; column < lot.Footprint.Width; column++)
+                {
+                    int occupant = OccupantAt(lot.Cell.x + column, lot.Cell.y + row);
+                    if (occupant != 0)
+                    {
+                        return occupant;
+                    }
+                }
+            }
+
+            return 0;
+        }
+
+        /// <summary>Whether what is being held may go on this lot.</summary>
+        public PlacementVerdict CheckLot(int number, BuildingFootprint footprint)
+        {
+            BuildLot lot = Lot(number);
+            if (!lot.Exists)
+            {
+                return PlacementVerdict.NoLotHere;
+            }
+
+            if (!lot.Fits(footprint))
+            {
+                return PlacementVerdict.TooBigForTheLot;
+            }
+
+            if (StandingOn(number) != 0)
+            {
+                return PlacementVerdict.SomethingIsThere;
+            }
+
+            // The ground itself still has the last word. A lot marked over a rock is a mistake
+            // in the site's layout, and it should refuse rather than quietly build on the rock.
+            return Check(footprint, lot.CornerFor(footprint));
+        }
+
+        /// <summary>Puts a building on a lot, in the middle of it.</summary>
+        /// <returns>True when it went up; <paramref name="id"/> is zero when it did not.</returns>
+        public bool TryPlaceOnLot(
+            int number, BuildingFootprint footprint, BuildingDefinition? what, out int id)
+        {
+            id = 0;
+            if (CheckLot(number, footprint) != PlacementVerdict.Ok)
+            {
+                return false;
+            }
+
+            return TryPlace(footprint, Lot(number).CornerFor(footprint), what, out id);
+        }
+
+        /// <summary>
+        /// Whether something that is placed freely may stand here: on the site, but off the lots.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.4 and 4.2.6: the defence structures go anywhere the lots do not. A
+        /// fence built across a lot would wall in the ground a building is going to grow into,
+        /// and the player would find that out several levels later.
+        /// </remarks>
+        public PlacementVerdict CheckOffTheLots(BuildingFootprint footprint, Vector2Int cell)
+        {
+            for (int row = 0; row < footprint.Height; row++)
+            {
+                for (int column = 0; column < footprint.Width; column++)
+                {
+                    if (LotAt(cell.x + column, cell.y + row).Exists)
+                    {
+                        return PlacementVerdict.GroundIsBlocked;
+                    }
+                }
+            }
+
+            return Check(footprint, cell);
+        }
 
         /// <summary>Marks ground nothing may stand on: rock, water, a road, a standing wall.</summary>
         public void Block(int column, int row, bool blocked = true)
@@ -171,6 +309,53 @@ namespace ZombieGame.Base
         }
 
         /// <summary>
+        /// Puts the wave's teeth into something standing on the plot.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §4.2.4. Only things with hit points can be hurt — a farm is walked round,
+        /// a fence is chewed through — and the damage stays on the building rather than being
+        /// forgotten at dawn.
+        /// The building is not removed when it falls. A gap in a ring has to be a gap the
+        /// player can see and pay to close, and a cell that quietly vanished would look like
+        /// a fence they had never built.
+        /// </remarks>
+        /// <returns>True when that hit was the one that broke it.</returns>
+        public bool Hurt(int id, int amount)
+        {
+            for (int i = 0; i < _buildings.Count; i++)
+            {
+                if (_buildings[i].Id != id || !_buildings[i].TakesDamage)
+                {
+                    continue;
+                }
+
+                bool stood = !_buildings[i].IsRubble;
+                _buildings[i] = _buildings[i].Hurt(amount);
+                return stood && _buildings[i].IsRubble;
+            }
+
+            return false;
+        }
+
+        /// <summary>Puts one back to its full hit points.</summary>
+        /// <returns>False when nothing of that number is standing, or it was never damaged.</returns>
+        public bool Mend(int id)
+        {
+            for (int i = 0; i < _buildings.Count; i++)
+            {
+                if (_buildings[i].Id != id || _buildings[i].Damage == 0)
+                {
+                    continue;
+                }
+
+                _buildings[i] = _buildings[i].Mended();
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Whether a building could grow into the shape its next level needs.
         /// </summary>
         /// <remarks>
@@ -188,7 +373,7 @@ namespace ZombieGame.Base
                 return PlacementVerdict.OutsideTheSite;
             }
 
-            Vector2Int cell = standing.Value.Cell;
+            Vector2Int cell = CornerForGrowth(standing.Value, grown);
             for (int row = 0; row < grown.Height; row++)
             {
                 for (int column = 0; column < grown.Width; column++)
@@ -233,15 +418,16 @@ namespace ZombieGame.Base
                 }
 
                 PlacedBuilding was = _buildings[i];
+                Vector2Int cell = CornerForGrowth(was, grown);
 
                 // The old shape is released first. Without that, a building that grew in one
                 // direction and shrank in another would keep claiming ground it no longer
                 // stands on, and nothing could ever be built there again.
                 Fill(was.Footprint, was.Cell, 0);
-                Fill(grown, was.Cell, id);
+                Fill(grown, cell, id);
 
                 _buildings[i] = new PlacedBuilding(
-                    id, was.Cell, grown, was.Definition, was.Level + 1);
+                    id, cell, grown, was.Definition, was.Level + 1, was.Damage);
                 return true;
             }
 
@@ -311,6 +497,24 @@ namespace ZombieGame.Base
             new(
                 Mathf.FloorToInt(world.x - Origin.x - (footprint.Width * 0.5f) + 0.5f),
                 Mathf.FloorToInt(world.y - Origin.y - (footprint.Height * 0.5f) + 0.5f));
+
+        /// <summary>
+        /// Which cell a building's corner moves to when it grows into its next level.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.6. On a lot it is the middle of the lot again, so a building grows
+        /// outward from its own centre rather than up and to the right: a farm improved four
+        /// times stays where it was put instead of creeping across the lot, and the level-four
+        /// farm fills the lot exactly.
+        /// Off the lots — a fence, a watchtower, anything placed freely — the corner does not
+        /// move at all. It is the only fixed point such a thing has, and moving it would let a
+        /// structure walk across the plot one level at a time.
+        /// </remarks>
+        private Vector2Int CornerForGrowth(PlacedBuilding building, BuildingFootprint grown)
+        {
+            BuildLot lot = LotAt(building.Cell.x, building.Cell.y);
+            return lot.Exists && lot.Fits(grown) ? lot.CornerFor(grown) : building.Cell;
+        }
 
         private void Fill(BuildingFootprint footprint, Vector2Int cell, int id)
         {

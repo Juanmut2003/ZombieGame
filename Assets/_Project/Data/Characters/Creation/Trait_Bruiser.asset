@@ -10,8 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b098e813599045f469ba8fd4a16b25ee, type: 3}
-  m_Name: Trait_Steady
+  m_Name: Trait_Bruiser
   m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.TraitDefinition
-  _displayName: Steady Hands
-  _upside: A gun sits still in your hands. Shots land where you meant them.
-  _downside: Slow to draw. The first shot of a fight takes longer to come.
+  _displayName: Bruiser
+  _upside: You hit like a falling door.
+  _downside: Built for it, not for running. You are heavy on your feet.
+  _boosts: 0
+  _boost: 0.18
+  _costs: 1
+  _cost: 0.1

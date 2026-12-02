@@ -80,6 +80,39 @@ namespace ZombieGame.Base
         /// <returns>The new arrival, or null when the base is full.</returns>
         public Survivor? TryAdd(string name) => HasSpareBed ? AddFounder(name) : null;
 
+        /// <summary>
+        /// Takes somebody out of the colony for good.
+        /// </summary>
+        /// <remarks>
+        /// The night is the only thing that calls this today. It is deliberately the plain,
+        /// hard version — they are gone, their job is free, and the number they had is never
+        /// handed out again, because a save file and a figure on the plot both remember people
+        /// by that number and reusing it would quietly make the dead into the next arrival.
+        /// The scattered-survivor fate of PROJECT.md §4.5 is a different thing and belongs to
+        /// the Exodus; somebody pulled down inside the walls is simply dead.
+        /// </remarks>
+        /// <returns>Who was lost, or null when nobody of that number is here.</returns>
+        public Survivor? Lose(int survivorId)
+        {
+            for (int i = 0; i < _people.Count; i++)
+            {
+                if (_people[i].Id != survivorId)
+                {
+                    continue;
+                }
+
+                Survivor lost = _people[i];
+                _people.RemoveAt(i);
+
+                // Cleared on the way out so that the post they held counts as free the moment
+                // they fall, rather than staying taken by somebody who is no longer there.
+                lost.Workplace = 0;
+                return lost;
+            }
+
+            return null;
+        }
+
         /// <summary>Finds somebody by their number.</summary>
         public Survivor? Find(int id)
         {

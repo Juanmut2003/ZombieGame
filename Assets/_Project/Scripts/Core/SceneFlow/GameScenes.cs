@@ -28,5 +28,8 @@ namespace ZombieGame.Core.SceneFlow
 
         /// <summary>The depot: a smaller, tighter zone.</summary>
         public const string MissionDepot = "Mission_Depot";
+
+        /// <summary>The farmstead: open ground, two buildings, and a track through it.</summary>
+        public const string MissionFarm = "Mission_Farm";
     }
 }

@@ -60,7 +60,8 @@ namespace ZombieGame.Base
             int id,
             Colony? colony,
             Stockpile? stores,
-            float refundShare)
+            float refundShare,
+            float mendRate)
         {
             PlacedBuilding? standing = site.Find(id);
             if (standing is null || standing.Value.Definition == null)
@@ -71,7 +72,7 @@ namespace ZombieGame.Base
             PlacedBuilding building = standing.Value;
             return new[]
             {
-                Improve(site, building, stores),
+                Improve(site, building, stores, mendRate),
                 PutToWork(building, colony),
                 SendHome(building, colony),
                 TearDown(building, refundShare),
@@ -114,10 +115,43 @@ namespace ZombieGame.Base
             return text.ToString();
         }
 
+        /// <summary>
+        /// What mending one structure back to full costs, in materials.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.4: damage lasts into the next day and closing it costs materials. By
+        /// the hit point rather than as a flat price, so that a fence scratched in a quiet night
+        /// is worth mending and one chewed to its last plank is nearly worth rebuilding. Never
+        /// free: a repair that cost nothing would turn every wall into a wall the colony never
+        /// has to think about again.
+        /// </remarks>
+        public static ResourceAmount[] MendCost(PlacedBuilding building, float perHitPoint)
+        {
+            if (building.Damage <= 0)
+            {
+                return System.Array.Empty<ResourceAmount>();
+            }
+
+            int materials = Mathf.Max(1, Mathf.CeilToInt(building.Damage * perHitPoint));
+            return new[] { new ResourceAmount(ResourceKind.Materials, materials) };
+        }
+
         private static BuildingChoice Improve(
-            BuildSite site, PlacedBuilding building, Stockpile? stores)
+            BuildSite site, PlacedBuilding building, Stockpile? stores, float mendRate)
         {
             BuildingDefinition what = building.Definition!;
+
+            // Mending comes before improving, and in the same slice: a wall is not improved
+            // while there is a hole in it, and a fifth slice on a wheel of quarters would be a
+            // new wheel. The label says MEND, so what the slice does is what it says.
+            if (building.Damage > 0)
+            {
+                ResourceAmount[] mend = MendCost(building, mendRate);
+                bool payable = stores is null || stores.CanAfford(mend);
+                string detail = building.IsRubble ? Price(mend) + "   REBUILD" : Price(mend);
+                return new BuildingChoice(BuildingOption.Improve, "MEND", detail, payable);
+            }
+
             if (!what.CanUpgradeFrom(building.Level))
             {
                 return new BuildingChoice(BuildingOption.Improve, "IMPROVE", "AT ITS BEST", false);
@@ -190,6 +224,8 @@ namespace ZombieGame.Base
             PlacementVerdict.OutsideTheSite => "OFF THE PLOT",
             PlacementVerdict.GroundIsBlocked => "NO ROOM",
             PlacementVerdict.SomethingIsThere => "NO ROOM",
+            PlacementVerdict.NoLotHere => "NO LOT HERE",
+            PlacementVerdict.TooBigForTheLot => "TOO BIG",
             _ => "CANNOT PAY",
         };
 

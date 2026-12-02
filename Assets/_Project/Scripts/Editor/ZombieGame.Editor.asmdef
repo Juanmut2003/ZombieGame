@@ -16,6 +16,7 @@
         "ZombieGame.Waves",
         "ZombieGame.Missions",
         "ZombieGame.Base",
+        "ZombieGame.World",
         "ZombieGame.Economy"
     ],
     "includePlatforms": [

@@ -13,5 +13,9 @@ MonoBehaviour:
   m_Name: Trait_Hemophobia
   m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.TraitDefinition
   _displayName: Hemophobia
-  _upside: 'Avoids the mess: you loot faster, because you do not linger.'
-  _downside: The sight of blood shakes you. Aim suffers while you are wounded.
+  _upside: You do not linger over the mess, so you are through a room quicker.
+  _downside: And you do not commit to a swing either. Your blows land soft.
+  _boosts: 4
+  _boost: 0.15
+  _costs: 0
+  _cost: 0.15

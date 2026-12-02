@@ -20,6 +20,7 @@ namespace ZombieGame.Tests.EditMode
     public sealed class BuildingMenuTests
     {
         private const float HalfBack = 0.5f;
+        private const float MendRate = 0.25f;
 
         /// <summary>A building with as many rungs as there are footprints given.</summary>
         private static BuildingDefinition Building(
@@ -90,7 +91,7 @@ namespace ZombieGame.Tests.EditMode
             (BuildSite site, int id) = Plot(Building(0, (2, 2, 0)));
 
             IReadOnlyList<BuildingChoice> choices =
-                BuildingMenu.Describe(site, id, null, null, HalfBack);
+                BuildingMenu.Describe(site, id, null, null, HalfBack, MendRate);
 
             Assert.That(choices.Count, Is.EqualTo(BuildingMenu.Slices));
             Assert.That(choices[0].Option, Is.EqualTo(BuildingOption.Improve));
@@ -104,7 +105,7 @@ namespace ZombieGame.Tests.EditMode
         {
             var site = new BuildSite(Vector2.zero, 10, 10);
 
-            Assert.That(BuildingMenu.Describe(site, 17, null, null, HalfBack), Is.Empty);
+            Assert.That(BuildingMenu.Describe(site, 17, null, null, HalfBack, MendRate), Is.Empty);
             Assert.That(BuildingMenu.Headline(site, 17), Is.Empty);
         }
 
@@ -114,7 +115,7 @@ namespace ZombieGame.Tests.EditMode
             (BuildSite site, int id) = Plot(Building(0, (2, 2, 0)));
 
             BuildingChoice improve = SliceOf(
-                BuildingMenu.Describe(site, id, null, null, HalfBack), BuildingOption.Improve);
+                BuildingMenu.Describe(site, id, null, null, HalfBack, MendRate), BuildingOption.Improve);
 
             Assert.That(improve.Allowed, Is.False);
             Assert.That(improve.Detail, Is.EqualTo("AT ITS BEST"));
@@ -128,7 +129,7 @@ namespace ZombieGame.Tests.EditMode
             stores.Set(ResourceKind.Materials, 100);
 
             BuildingChoice improve = SliceOf(
-                BuildingMenu.Describe(site, id, null, stores, HalfBack), BuildingOption.Improve);
+                BuildingMenu.Describe(site, id, null, stores, HalfBack, MendRate), BuildingOption.Improve);
 
             Assert.That(improve.Allowed, Is.True);
             Assert.That(improve.Detail, Is.EqualTo("55 MAT"));
@@ -142,7 +143,7 @@ namespace ZombieGame.Tests.EditMode
             stores.Set(ResourceKind.Materials, 10);
 
             BuildingChoice improve = SliceOf(
-                BuildingMenu.Describe(site, id, null, stores, HalfBack), BuildingOption.Improve);
+                BuildingMenu.Describe(site, id, null, stores, HalfBack, MendRate), BuildingOption.Improve);
 
             // Greyed out, but the price stays on it. A slice that goes blank tells the player
             // the building has run out of levels, which is a different problem with a different
@@ -161,7 +162,7 @@ namespace ZombieGame.Tests.EditMode
             stores.Set(ResourceKind.Materials, 1000);
 
             BuildingChoice improve = SliceOf(
-                BuildingMenu.Describe(site, id, null, stores, HalfBack), BuildingOption.Improve);
+                BuildingMenu.Describe(site, id, null, stores, HalfBack, MendRate), BuildingOption.Improve);
 
             Assert.That(improve.Allowed, Is.False);
             Assert.That(improve.Detail, Is.EqualTo("OFF THE PLOT"));
@@ -175,7 +176,7 @@ namespace ZombieGame.Tests.EditMode
             colony.AddFounder("Rae");
 
             BuildingChoice work = SliceOf(
-                BuildingMenu.Describe(site, id, colony, null, HalfBack),
+                BuildingMenu.Describe(site, id, colony, null, HalfBack, MendRate),
                 BuildingOption.PutToWork);
 
             Assert.That(work.Allowed, Is.False);
@@ -190,7 +191,7 @@ namespace ZombieGame.Tests.EditMode
             colony.AddFounder("Rae");
 
             BuildingChoice work = SliceOf(
-                BuildingMenu.Describe(site, id, colony, null, HalfBack),
+                BuildingMenu.Describe(site, id, colony, null, HalfBack, MendRate),
                 BuildingOption.PutToWork);
 
             Assert.That(work.Allowed, Is.True);
@@ -207,7 +208,7 @@ namespace ZombieGame.Tests.EditMode
             colony.Assign(rae.Id, id);
 
             IReadOnlyList<BuildingChoice> choices =
-                BuildingMenu.Describe(site, id, colony, null, HalfBack);
+                BuildingMenu.Describe(site, id, colony, null, HalfBack, MendRate);
 
             Assert.That(SliceOf(choices, BuildingOption.PutToWork).Allowed, Is.False);
             Assert.That(SliceOf(choices, BuildingOption.PutToWork).Detail, Is.EqualTo("1 / 1"));
@@ -222,7 +223,7 @@ namespace ZombieGame.Tests.EditMode
             var colony = new Colony(site);
 
             BuildingChoice home = SliceOf(
-                BuildingMenu.Describe(site, id, colony, null, HalfBack),
+                BuildingMenu.Describe(site, id, colony, null, HalfBack, MendRate),
                 BuildingOption.SendHome);
 
             Assert.That(home.Allowed, Is.False);
@@ -235,7 +236,7 @@ namespace ZombieGame.Tests.EditMode
             (BuildSite site, int id) = Plot(Building(0, (2, 2, 0)));
 
             BuildingChoice down = SliceOf(
-                BuildingMenu.Describe(site, id, null, null, HalfBack), BuildingOption.TearDown);
+                BuildingMenu.Describe(site, id, null, null, HalfBack, MendRate), BuildingOption.TearDown);
 
             // Half of the forty it cost, and it can always be done.
             Assert.That(down.Allowed, Is.True);

@@ -37,6 +37,14 @@ namespace ZombieGame.Base
         [SerializeField]
         private ResourceAmount[] _cost = Array.Empty<ResourceAmount>();
 
+        [Tooltip("Whether it has to stand on a building lot, as against anywhere that is free.")]
+        [SerializeField]
+        private bool _needsALot = true;
+
+        [Tooltip("What it is to anything trying to walk through it.")]
+        [SerializeField]
+        private BuildingShape _shape = BuildingShape.Room;
+
         [Tooltip("Every level it can be improved to, the first one first.")]
         [SerializeField]
         private BuildingLevel[] _levels = Array.Empty<BuildingLevel>();
@@ -49,6 +57,21 @@ namespace ZombieGame.Base
 
         /// <summary>What it belongs to.</summary>
         public BuildingCategory Category => _category;
+
+        /// <summary>What it is to anything trying to walk through it.</summary>
+        public BuildingShape Shape => _shape;
+
+        /// <summary>
+        /// Whether it has to stand on one of the site's building lots. PROJECT.md 4.2.6.
+        /// </summary>
+        /// <remarks>
+        /// True for everything the colony lives off, which is what the lots are for. False for
+        /// the defence structures: a ring of fencing has to be a continuous line, and a line
+        /// made of fixed single lots would be a ring full of holes. The watchtower goes with
+        /// them rather than with the buildings, because a tower belongs on the wall it watches
+        /// over and not in the middle of the yard.
+        /// </remarks>
+        public bool NeedsALot => _needsALot;
 
         /// <summary>
         /// What putting the first one up costs, in the colony's stores.
