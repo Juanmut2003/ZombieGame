@@ -354,6 +354,19 @@ buys the defenders their time.
 - **Ammunition is not counted yet**, because the colony has no ammunition to count until
   crafting and stores carry it (4.3). A guard shoots as long as there is something to shoot at.
   This is the one number in the tower that will change when it does.
+- **A guard is drawn on the platform, not in front of it.** Every other building is a room seen
+  from above with the roof cut away, so the figure that walks in is simply inside it. A tower is
+  not: it is a three-quarter view of something tall, and a survivor standing at its foot reads as
+  somebody loitering beside a tower rather than manning it. So a building level may name a
+  **perch** — where a worker is *drawn*, measured from the building's middle — and the figure is
+  lifted to it once they arrive. The body stays on the ground where it walked to: the perch is a
+  drawing, so nothing has to be taught to climb and nothing can get stuck half way up a ladder.
+  A building with a perch is also one nobody walks *into* — a tower is a ladder and a platform,
+  not a room — so its worker's post is the ground in front of it. That is not a nicety: the
+  tower's two-by-two room is shallower than its own doorway is wide, a route into it cannot be
+  found, and the guard gives up and potters about the plot. Which is exactly what they did.
+  The lift takes about half a second, which reads as the climb; stepping down is the same in
+  reverse. A level with no perch, which is every room, is unchanged.
 
 Spike traps, noise traps, floodlights, sandbag positions and auto-turrets stay on the list above
 and are not built yet.
@@ -384,6 +397,57 @@ do with building.
 
 The bar is part of the daytime HUD: it goes away with everything else when the night starts
 (§4.6), because nothing goes up while they are coming up the road.
+
+**The bottom line is for what is happening, never for a list of keys.** The row under the bar
+carries what the player needs *now*: the name of the building in hand and whether the ground
+under the cursor will take it, or — once something is clicked — its level and what can be done
+with it. When there is nothing to say, it says nothing. Earlier it fell back to a line of
+keybinds whenever the player's hands were empty, which is most of a day, so a tutorial sat across
+the bottom of the screen for the whole game. The same goes for the day line above it: it reports
+the day, and on the first day, when there is no day to report yet, it stays empty rather than
+explaining `Tab`. The cost of this is accepted: nothing on screen now names `WASD`, `Tab` or `U`.
+Building is still findable without being told, because the hammer is a button and the bar shows
+its own numbers — the rest belongs in a controls screen, which does not exist yet.
+
+**The shelf and the lots are two menus, because they are two decisions.** The bar along the
+bottom holds only what may go anywhere — the fences, the gate, the watchtower — so everything on
+it is something the player can put down wherever they are looking. A building that needs a lot is
+not on the bar at all; it is reached by pressing the plus on a lot, which opens a **panel down the
+side of the screen** listing the buildings that lot will take, each with its picture and its
+price, exactly as a bar slot has. The reason is that the two kinds answer different questions. A
+fence is "where do I want this?"; a barracks is "what do I put on this square?", and a shelf that
+mixes them makes the player press a slot and then discover the ground has already been chosen for
+them. Pressing a row takes that building in hand as a bar slot does, and it is still put down by
+clicking the ground — picking and placing stay two separate actions everywhere (§4.2.5).
+
+The panel closes when the player clicks away from a lot, leaves build mode, or has put something
+on the lot it was opened from. It is never open at the same time as a night (§4.6).
+
+**The HUD's text is black.** Everything read over the ground — the stores, the roster, the day,
+the haul, the line under the bar — is near-black, because the plot is grass, paving and pale
+stone, and a dark blue that holds up over grass disappears over the dark tiles. Text that sits on
+one of the HUD's own dark plates — a button's label, a slot's name and price — stays light for the
+same reason reversed. The rule is the surface, not the kind of text.
+
+**Building is a mode, and a mode clears the screen.** Pressing the hammer takes the colony's own
+readouts away for as long as it is down: the stores, the roster, the day's report, the end-day and
+road buttons, the task card and the map. What stays is the building furniture — the hammer, the
+bar, the lot panel and the line that says why a spot is refused. The reason is that every one of
+those readouts is about *running* the colony, and while the player is deciding where a wall goes
+they are not running anything; a number that cannot be acted on is a number in the way. Leaving
+build mode brings all of it back exactly as it was. A night takes the whole daytime HUD anyway
+(§4.6), so the two never argue.
+
+**A lot is placed by pressing it, not by pressing it twice.** Picking a building from the lot
+panel puts it on the lot the panel was opened from, there and then — the square was already chosen
+when the plus was pressed, so asking for a second click on the same square only invites the player
+to miss it. If the lot will not take it — the colony cannot pay, or it is too small for that
+footprint — nothing is built, the building stays in hand and the line under the bar says which of
+the two it was.
+
+This is the one place picking and placing are a single action, and it is why: the free-placement
+buildings keep the ghost and the click, because *where* is the whole question for a fence and no
+question at all for a barracks.
 
 #### 4.2.6 Building lots
 
@@ -454,6 +518,83 @@ so sealing the way in buys time and costs materials, which is the trade the whol
   Guard, Medic, Builder, Hauler, Cook, Engineer). Skill improves with work. Idle survivors wander and
   lose morale.
 
+#### Medicine, and wounds that come home
+
+The colony runs on **six** stores: salvage, food, water, fuel, **medicine** and **rounds** (below).
+Medicine
+is the one the colony cannot produce at all — a farm grows food and the workshop makes salvage, but
+every bandage in the base was found in somebody's bathroom cabinet. It is spent on exactly one
+thing: putting people back together.
+
+Unlike fuel, it is **not in every zone**, and that is deliberate. Fuel had to be everywhere because
+a colony with none cannot drive anywhere, which is a dead end; a colony with no medicine simply
+heals slowly, which is a hard spot. So medicine lives where a chemist, an infirmary or a chapel
+stood — the town's chemist, and Schloss Schwanstein's Krankenflügel and Kapelle. The depot and the
+farm have none, which is what gives the town a reason to be run again and the castle a reason to be
+risked.
+
+This exists because of a hole the rest of the design leaves. Health is spent inside a run and
+restored by the run ending, so the heat meter threatens something that never sends a bill: a squad
+that extracts on its last sliver of health is in the same state next morning as one that walked
+out untouched. Greed costs nothing, and a decision that costs nothing is not a decision.
+
+**A wound survives the run.** The MC comes home as hurt as they left the zone, and stays that way
+across the world map, the base, a save and a load. Health is no longer a per-mission resource; it
+is a slow one the player spends over days.
+
+**Recovery is a day, not a button.** Each day at the base mends a little on its own — enough that
+a scratch is gone by tomorrow and nothing more. Treating a wound with **medicine** mends far more,
+and is the only way back to full inside a reasonable number of days. A colony with no medicine and
+a badly hurt MC is a colony that has to choose between going out hurt and not going out at all,
+which is the decision the whole system is for.
+
+**Medicine is also a consumable in the field.** The squad packs a few medkits when it drives out,
+paid for out of the colony's medicine, and can use one mid-mission to heal on the spot. Using one
+takes a moment and makes a little noise — it is a decision about where the zombies are right now,
+the same shape as searching a container. Medicine found in the zone goes into the same pouch and
+can be used immediately, and the rule for what comes home is the one every other kind of loot
+follows: **only what is still carried at extraction**. Medicine used in the field never reaches the
+stores, and a run that ends badly loses the medkits it took out. So the player is spending the
+colony's recovery to buy themselves another five minutes in a zone, and both sides of that are
+real.
+
+The **Bite** of §9 is separate and still survivors-only: the MC can be hurt, not infected.
+
+#### Rounds, and a gun that costs something
+
+The gun had the same hole the squad's health had, and worse. A pistol does nearly four times a
+bat's damage per second, and it was free: the pockets were refilled to the same number at the
+start of every zone, so there was no reason to ever swing a bat again except boredom. Rounds
+found in a zone were worse than free — they were announced and then **dropped on the floor**,
+because nothing was listening for them. Every box of ammunition in every armoury in the game did
+nothing at all.
+
+**Rounds are the sixth store.** They are found, never made — the colony has no reloading bench
+and is not getting one — and they live in the colony's stores between runs the way fuel does.
+
+**A magazine is packed, not granted.** The squad takes rounds out of the stores when it drives
+out, as many as the yard can spare up to what a person can carry, and that is the whole budget
+for the zone. Driving out with an empty store means driving out with a bat.
+
+**Rounds are kit, not haul.** Inside a zone they live in the pockets rather than in the rucksack:
+they do not count towards the objective, and a run sent for forty supplies is not helped by
+finding a box of ammunition. What a box does is let the player keep shooting. At extraction
+whatever is still in the pockets goes back into the stores, so a quiet run hands most of its
+rounds back and a loud one hands back none. A run that ends badly loses them, like everything
+else that was being carried.
+
+That turns the gun into what it was always described as: a trade. §5 already charges for a shot
+in noise, which is a cost paid inside the run and forgotten at the end of it. This is the half
+that is still there tomorrow — every round spent is one the colony has to find again, and the
+bat is quiet **and** free, which is finally a reason to use it.
+
+Rounds are where a weapon was used. The castle keeps them by name: the Waffenkammer, the
+Waffenlager and the guardrooms draw from their own tables, and those tables are where the big
+boxes are. An ordinary zone carries them on a column of the mission's own table instead, dealt
+round its containers the way the rest of the haul is, so two or three crates in a run hold rounds
+and the others hold none. The town's column is the fullest, the depot's thinner, and the farm has
+almost nothing — one small box in a whole zone.
+
 ### 4.4 Colony Level
 A derived level (1–5) from population, building tiers, total skill, defence rating and stockpile
 value (TV). It gates base tier unlocks, faction attention and — crucially — **wave scaling**.
@@ -511,6 +652,41 @@ the colony, and loads the zone. The zone neither knows nor cares that it was rea
 runs the mission of §8 as it always does, and extraction is still required. What it banks is what
 comes home, into the stores as salvage. A run that ends with the squad lost comes home with nothing,
 and the day is still spent — which is exactly the cost that makes leaving early a real option.
+
+**What a day pays.** One raid a day only works if a raid is worth a day. The pace is set by three
+numbers and they are meant to be read together.
+
+A colony **starts with** 200 salvage, 60 food, 60 water and 30 fuel. The opening list costs 110
+(barracks 35, farm 45, well 30), so the first day is spent deciding where those go and fencing what
+is left — never on a raid taken because the objectives could not otherwise be afforded.
+
+A **zone cleared out** is worth roughly one building, and each zone is worth going to for something
+different, which is the point of §8's named loot. Stripping the whole of a zone comes to about:
+
+| Zone | Containers | Salvage | Food | Water | Fuel |
+|------|-----------:|--------:|-----:|------:|-----:|
+| Town | 26 | 47 | 27 | 22 | 27 |
+| Depot | 10 | 37 | — | 4 | 35 |
+| Farm | 10 | 15 | 44 | 12 | 18 |
+| Schloss Schwanstein | 72 | 118 | 32 | 44 | 31 |
+
+The small zones hold nearly as much in ten containers as the town does in twenty-six, because a day
+is the price either way. What separates them is the walk and what is standing in it, not the number
+of boxes. Every zone now pays fuel, because every zone has a filling station on it (§8) and a
+colony with no fuel cannot drive to the next one.
+
+The **objective is sized to the zone**, at roughly a third to a half of what is in it: 40 supplies
+in the town, 30 at the depot and the farm, 100 in the castle. It has to be, now that one crate at
+the depot holds twelve: an objective of six would be ticked by the first box the squad opened, and
+the whole of the zone past it would be optional in a way the player feels as pointless. A third of
+the zone means walking into it, and the rest is the greed the heat meter is there to punish.
+
+A **workshop makes salvage**: 8 per worker per day at level 1, rising to 15 at level 4, so a fully
+crewed level-4 factory brings in 60 a day. It is the colony's only way of *making* the thing every
+building costs rather than going out and finding it, and it is what turns a base into something that
+grows while the squad is at home. Until the production queue of §4.2 exists, that yield stands in
+for the workshop's building-materials recipe. It costs 70 salvage, 10 fuel and 4 power to put up,
+so it is the second or third thing built, not the first.
 
 **The opening objectives.** A new colony is given a short list rather than a tutorial: a barracks, a
 farm, somebody working, and one raid brought home. They are a checklist derived from the plot and the
@@ -673,6 +849,7 @@ Base Noise = Σ building noise (running generators, workshops, radio tower, floo
 | Armored | Riot/military corpse, resists bullets, weak to blunt/fire |
 | Crawler | Low profile, slips under fences, ignores some traps |
 | **The Horde Mother** (regional boss) | Rare, draws a permanent mega-horde to its region until killed |
+| **The Dead King** (zone boss) | One body, placed, in the throne hall of Schloss Schwanstein. Twice the height of a Walker and between the squad and the best room in the castle |
 
 ---
 
@@ -697,12 +874,20 @@ Base Noise = Σ building noise (running generators, workshops, radio tower, floo
 - **The map is read in two steps, and the continent carries no place pins.** Europe is drawn at
   roughly fifteen km to the pixel, so every town a colony can actually reach lands on the same
   handful of pixels and their names pile into one smear. The map of Europe is therefore for
-  choosing a **region** and nothing else. Going into a region shows the same painted map
-  magnified by a whole number and framed on that region, with only its own places pinned on it.
-  Whole numbers only: at two and a half times, a painted pixel becomes two pixels in one place
-  and three in the next, and the coastline grows a stagger nobody drew. Each region's frame is
-  drawn around the places in it rather than around its coastline — a view of all of Eastern
-  Europe is mostly empty steppe with two pins in the corner.
+  choosing a **region** and nothing else. Going into a region opens **that region's own map**:
+  the same painting, framed on the region's own bounds so the whole of it fills the window, with
+  only its places pinned on it. The frame comes from the bounds the map pack records per region,
+  not from numbers typed in beside them — a frame guessed by hand is how "the Iberian Peninsula"
+  came to mean the coast around Barcelona.
+- **The map zooms and drags, in both steps.** The wheel zooms about the cursor, so the place
+  under it stays under it, and holding the left button drags the map; neither can push the view
+  off the edge of the painting. **The wheel also moves between the two steps**: leaning into the
+  continent over Spain opens the map of Iberia, because that is what a player leaning in is
+  asking for, and leaning back out of a region that is already shown whole returns to Europe. A
+  magnified continent with no pins on it is not a step anybody wants to stop at. The zoom is
+  free rather than stepped in whole numbers. Stepping it would keep every painted pixel square —
+  at two and a half times a pixel becomes two pixels in one place and three in the next — and
+  leaning in was wanted more than that.
 - The player selects a **node** (town, factory, hospital, farm, military checkpoint, faction camp)
   inside a region and travels there. Travel consumes **time, fuel, food and vehicle condition**, and rolls
   **road events** (ambush, blocked road, stranded survivor, broken bridge, trader convoy) resolved
@@ -710,6 +895,11 @@ Base Noise = Σ building noise (running generators, workshops, radio tower, floo
 - Arriving loads a **handcrafted-template + procedurally-dressed zone** that is fully playable
   top-down. Zones are persistent per node: loot depletes and slowly respawns, cleared areas stay
   cleared for a while, and the player's changes (opened doors, broken walls) persist for a few weeks.
+- **Until a node has a zone of its own, places of a kind share one.** A town loads the town, a
+  factory or a checkpoint the depot, a farm or a camp the farm. So every place the colony can
+  reach can be driven to and played, and the map keeps the half of its promise that matters: it
+  says what kind of place is at the end of the road, and that is what the squad finds there. A
+  node that names its own zone keeps it; the kind is only the fallback.
 - **A zone is drawn as text** and dressed by the builder — the legend is `Docs/Making-maps.md`.
   What the drawing says is what the place *is* (brick or timber, roadway or crossing, a gate in
   that fence, bins in that alley); what it looks like in detail — which window, which bush, which
@@ -748,7 +938,7 @@ optional objectives, and a failure state. **Extraction is always required** — 
 the squad is in the vehicle.
 
 **Loot is named, not generic.** A container does not hold "supplies" — it holds salvage, food,
-water or fuel, the same four stores the colony runs on (§4.3). What a run came home with therefore
+water, fuel or medicine, the same five stores the colony runs on (§4.3). What a run came home with therefore
 answers a question the base is already asking: a colony two days from going thirsty wants a zone
 with water in it, and a raid that comes back with forty salvage and no food has not solved the
 problem the player went out to solve.
@@ -759,6 +949,84 @@ consequences are deliberate. The same streets can be run twice for different thi
 makes a handcrafted zone worth revisiting. And the kinds are spread across the zone rather than
 pooled in one room, so a run cannot be a single trip to the water cupboard — getting all four
 stores out of one town means crossing it.
+
+A zone may also hang a table on a **room**. Schloss Schwanstein (a ruined castle on three floors,
+reached from Hohenschwangau on the map) has a room list that names, for every room, the loot table
+its containers draw from: the armoury holds rounds, the kitchen and pantry food and water, the
+workshop salvage and fuel, the throne room the best of everything and the strongest garrison. Better
+loot lies deeper or higher, and the way to the vault is past the guardroom. The room-to-table list
+is data, the tables are assets under `Data/Loot` tuned in the inspector, and a container outside
+every room still draws from the mission as above. The infirmary and the chapel now hold **medicine**,
+which is a store of its own (§4.3); documents and valuables are still not items, so the library and
+treasury tables stand in with the nearest store and say so in the seed. Stairs are drawn as a pair
+of characters; only the squad uses them, and zombies
+stay on the floor they were placed on (`Docs/Making-maps.md`).
+
+**Every zone has a filling station.** Fuel is the one store the colony cannot work for: salvage
+comes out of the workshop and food and water off the fields, but a tank of diesel has to be found —
+and driving to a zone costs fuel, so a colony that runs out cannot go and get any. That is a dead
+end rather than a hard spot. So every zone now has a small forecourt beside the road the squad
+arrives on, with two or three drums on it that draw from the `Pumps` table: fuel and almost nothing
+else. The town's is between two shops off the east street, the depot keeps its drums in the back
+hall, the farm's are on the barn yard, and Schloss Schwanstein's stand on the approach below the
+gatehouse. It is a detour, not a gift — walking to it is a decision like any other room, and the
+pumps standing about on it are dressing, because there is nothing left in a pump.
+
+**A container looks like what it is, and says it is worth opening.** Containers are no longer one
+crate repeated: a room's containers are drawn from the furniture its theme names, so the chemist
+has medicine cabinets, the hardware shop a workbench and a tool chest, and the castle's armoury
+weapon racks. The cost of that is a real one — a cupboard among cupboards cannot be told apart
+from the furniture around it, and the player would end up trying every piece in a castle. So a
+container that still has something in it is drawn with a **light-green ring** round it, and
+emptying one takes the ring away. A looted room then reads as finished from the doorway, with no
+interface at all.
+
+A room's **theme** is separate from its loot table. The table is a zone's balance — the ordinary
+zones are tuned on the mission's table, dealt round every container — so giving the chemist a
+table of its own in order to get cabinets into it would change what a day out is worth as a side
+effect of an art decision. The theme changes only the furniture. A room that does carry its own
+table (the castle's rooms, every filling station) needs no theme, because the table already names
+what kind of room it is. Rooms are also **dressed**: beds, chairs, tables and wreckage from the
+same theme, a budget by the room's size, and the pieces that would be absurd repeated — a bed above
+all — allowed once a room, so no chamber in the castle has three of them. Furniture is drawn and
+never solid: what stops people is the drawn map and nothing else.
+
+### The Dead King, and the hall he is standing in
+
+The top floor of Schloss Schwanstein is one long room in two halves, and the whole floor is built
+to be walked the length of. The stairs from the knights' hall arrive in the middle of the
+**banquet hall**: a red carpet runs from the stairhead to a great door at the far end, with the
+feast still laid out down both sides of it, trestles and tables two cells off the carpet, chairs
+between them, braziers against the walls and wine at the end. Through the door is the **throne
+hall**, the same carpet running on to a throne at the head of it, and the King standing in front
+of the throne.
+
+He is **one zombie, placed** — not a spawn, not a nest, and never drawn by the crowd. A kind is
+marked as one that walks in crowds or one that does not, and the King does not: the horde would
+otherwise scatter kings through the castle, which would make him furniture. Everything else about
+him is the same data every other kind is made of, so he is a `ZombieDefinition` asset with a
+boss's numbers in it: far more health than anything else in the game, a reach and a blow to match
+his size, eyes that carry the length of the hall, and no giving up once he has seen somebody. He
+is slow. That is the fight — there is room to back away down the banquet hall and nowhere to hide
+in it, and he is still coming.
+
+**A boss shows what you are doing to him.** Every other zombie in the game dies in two to six
+swings, so the hit flash is all the feedback a fight needs: you hit it, it flinches, it falls
+over. At twenty-four swings that stops being true — the player cannot tell a fight they are
+winning from one they are not, and the honest reading of "nothing is happening" is to stop
+swinging and run. So a boss, and only a boss, gets a bar: his name and his health across the top
+of the screen, shown from the moment he has noticed the squad **or taken a hit** and gone the
+moment he is dead. A rifle down the length of the hall is the one way to start this fight without
+being seen first, and a shot that draws no bar reads as a shot that did nothing; once he is hurt
+the bar stays up even if he loses the squad again, because the fight is plainly still happening.
+It is the one piece of interface a boss fight cannot do without, and it is still nothing the
+player has to press.
+
+He guards rather than gates. Nothing in the castle requires killing him; what he stands in front
+of is the throne room, which already holds the best loot in the zone (above). A squad that wants
+it either fights the length of the hall for it or leaves the top floor alone, and both are a real
+decision rather than a locked door.
+
 
 The **objective still counts in supplies**, totalled across kinds. What a run is sent for is a
 quantity of stuff, because that is the decision the player makes while standing in a zone with
@@ -791,6 +1059,48 @@ as DLC-style content without touching the core design.)
   squad.
 - Companion AI uses a behaviour-tree stack: order → threat response → self-preservation → idle follow.
   They must never block doorways or shoot through the MC.
+
+### The first companion, and what a second pair of hands costs
+
+The colony has had people for a while and a raid has always been one person's work. Every survivor
+on the plot was a worker and nothing else: the roster grew, and the thing the player actually does
+never changed shape. So the squad starts at **one** companion rather than three.
+
+**One, not three, and no orders yet.** The radial menu of §9 — *Follow / Hold here / Focus target /
+Stealth / Fall back / Use item* — is six systems and a second input mode, and none of it means
+anything until there is somebody standing there to give an order to. One survivor who follows and
+fights is the part that changes how a zone plays; the orders are what gets layered on it, and the
+third slot is a number once the first one works.
+
+**Anybody from the roster, picked before leaving.** Not a fixed NPC: the companion is chosen from
+the colony's own people on the world map, beside the fuel cost, so taking somebody is a decision
+about who is not at home working. The scripted first recruit of §7 is a different thing and still
+to come.
+
+**They are the MC's own body, steered by code.** A companion is the same character as the player —
+the same legs, the same gait, the same gun, the same stamina — with the keys replaced by an AI
+driving the input. Nothing about walking, shooting or being hurt is written twice. A second
+movement implementation would be the one nobody remembers to fix.
+
+**Rounds are packed per person, medicine is one bag.** Each gun has its own pockets, so the yard
+packs a share of the stores for the companion as well — up to what a person can carry, as far as
+the store stretches. Medicine stays a single squad bag, because a medkit is something handed to
+whoever is bleeding rather than a thing each person privately owns. That split is the cost of the
+second gun: a companion roughly doubles the ammunition bill of a run, and a colony short on rounds
+sends them out with a bat or leaves them at home.
+
+**What they are worth** is a second gun and, just as much, a second body. A zone with two people in
+it has somebody the horde can be chasing while the other one is behind it, which is the first time
+flanking has existed in this game.
+
+**A death is a death.** A companion killed in a zone does not come home and leaves the colony, the
+same as a survivor lost to a siege. §10 reserves permanence for Survival and Ironman, but the
+difficulty modes of §3.4 are not built yet, and the alternative today would be a companion who
+dies and is quietly standing on the plot again that evening — which teaches the player that
+bringing somebody along costs nothing.
+
+**Still to come:** orders, the other two slots, infection and turning (§9 reserves both for
+companions and neither exists yet), and carry weight slowing the squad.
 
 ---
 

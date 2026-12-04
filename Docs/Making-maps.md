@@ -40,6 +40,8 @@ Ground, one of these per cell:
 | `c` | zebra crossing — road, painted |
 | `s` | steps, for the foot of a door |
 | `d` | a doorway through a wall, drawn as a step |
+| `S` | castle stone — a wall, like `#`, in grey stone with its own windows |
+| `~` | a carpet — indoor floor, walked over, in a chequerboard room it lies over the squares |
 | (space) | nothing at all — a hole in the map |
 
 A building draws itself: the cells of `#` or `w` are its roof, except along the side you are
@@ -63,6 +65,7 @@ ground character, not beside it:
 | `G` | a gate in a fence — the one cell of a fence line people walk through |
 | `b` | wheelie bins — block an alley as well as anything else |
 | `l` | a street light, dead like everything else |
+| `W` | a fountain or a well — stops people, stands on the ground around it |
 
 Markers. These are not art; they tell the builder where to put something. A marker takes its
 ground from the cells around it — the four it shares an edge with first, the diagonals only if
@@ -75,6 +78,18 @@ the room's floor. There is nothing to write beside it:
 | `X` | the way out |
 | `L` | a container worth going through |
 | `Z` | somewhere zombies are standing about |
+| `K` | the zone's boss, one body, exactly where you put it |
+| `<` | stairs up — the other half is a `>` on the floor above, in the same column and row |
+| `>` | stairs down — the other half is a `<` on the floor below, in the same column and row |
+
+A marker on a carpet keeps the carpet, the same way one on a road keeps the road — so a `K` or a
+`Z` can stand in the middle of a runner without cutting a square of bare floor out of it.
+
+`K` is the odd one out among the markers: it says *where*, and the zone says *who*. Pass
+`boss: "King"` to the `ZoneLayout` and every `K` in its floors becomes one of that kind. The kind
+is an ordinary `ZombieDefinition` asset with a boss's numbers in it, and the one thing it must
+have is **`In The Crowd` unticked**: ticked, the horde draws it at random like any other kind and
+the zone fills up with bosses. Nothing stops you writing several `K`s; one is usually the point.
 
 ### Rules that matter
 
@@ -158,6 +173,67 @@ To make the zone reachable in the game, set `Zone Scene` on a node asset of the 
 (`NodeDefinition`) to the scene name. The base's `HIT THE ROAD` button has its own
 `_zoneScene` field for the one zone a raid goes to.
 
+### A zone with floors, and rooms with loot
+
+Schloss Schwanstein (`ZoneMaps.Castle`) is the one zone drawn as several maps. It is a
+`ZoneLayout`: a list of floors from the lowest up, all of **the same width and height**, plus a
+room list.
+
+- **Floors.** Every floor is its own `string[]`. The builder paints them side by side into the same
+  four tilemaps, a long way apart, so a zombie on one floor can neither see nor hear another. That
+  is also why zombies do not use stairs: they stay on the floor they were placed on. Only the squad
+  takes them.
+- **Stairs.** A staircase is a `<` on the floor it leaves from and a `>` on the floor above, **at
+  the same column and row**. Walking onto one puts the squad on the first free cell beside the
+  other half — south, east, west, then north — and the camera is held inside the floor it lands
+  on. Draw a stair two or four cells wide so it is hard to miss, and leave a floor cell beside it:
+  a stair with no free neighbour on the far floor is a test failure.
+- **Rooms.** `ZoneMaps.CastleRooms` names each room, its floor, its edges (inclusive, column and row
+  as read in the text) and the **loot table** its containers draw from. This list is the only
+  place a room and its loot are tied together; to change what a room holds, change the id.
+- **Loot tables** are assets under `Assets/_Project/Data/Loot/{id}.asset`. A missing one is made
+  from the seed in `LootTables.cs` and **never overwritten afterwards**, so tune them in the
+  inspector. A container in a room takes the room's table; one outside every room (the cars by the
+  road) takes the mission's table as before.
+- **Checks.** `CastleZoneTests` walks the drawing from `P` across the stairs and fails when a room,
+  a container or the way out cannot be reached, a stair has no other half or no landing, a room has
+  a table and no container, or the palas has no loop.
+
+To add a floor-based zone, build a `ZoneLayout` and pass it to `BuildZone`; `BuildCastle` is the
+model.
+
+### Rooms in a one-floor zone, and what they are for
+
+Every zone has a room list now, not only the castle: `ZoneLayout.Single(rows, rooms)` takes one,
+and `ZoneMaps.TownRooms`, `DepotRooms` and `FarmRooms` name the buildings each of those zones
+draws. A room does two things, and they are set separately:
+
+- The **loot table** (`lootTable`) decides what its containers hold. Leave it `null` in an ordinary
+  zone: those are balanced on the mission's table dealt round every container, and giving one shop
+  a table of its own changes what a day out is worth. The filling stations are the exception — they
+  carry `"Pumps"` because fuel has to come from somewhere specific.
+- The **theme** (`theme`, which falls back to the table when it is not given) decides what the room
+  is dressed with and what its containers are drawn as: `"Infirmary"` gets medicine cabinets and a
+  hospital bed, `"Workshop"` a workbench and a tool chest. `RuinsArt` holds the lists. A room with
+  neither is furnished out of the leftovers set, which is right for a corridor and wrong for
+  anything a person lived in.
+
+**Rounds are a column, not a store entry.** Ammunition never appears in a loot table's resource
+list: a room table carries it as the first argument of `Roll(...)` in `LootTables.cs`, and an
+ordinary zone carries it in `_ammoTable` on the mission asset, dealt round the containers exactly
+like the loot. Rounds found this way go into the gun in the player's hands rather than into the
+rucksack, so they do not count towards the objective. Most entries in an ammunition table should
+be `0` — two or three boxes in a whole zone is the intended density, and `AmmunitionTests` fails
+a mission that puts rounds in every container or none at all.
+
+`ZoneFurnishing` then puts furniture down: a budget by the room's size, against a wall wherever
+there is one, never beside a doorway or a stair, and the pieces that look ridiculous repeated — a
+bed above all — once a room. It is drawn, not solid, so it can never shut a doorway or confuse the
+horde's wall grid.
+
+Containers get a **light-green ring** while they still hold something, and emptying one takes the
+ring away. That is what makes a cupboard tell itself apart from the cupboard beside it.
+
 ---
 
 ## 3. Building and looking at it
@@ -207,3 +283,32 @@ Two limits, both deliberate:
   a person standing on it.
 
 Anything that has to stop somebody, or that a mission depends on, belongs in the text map.
+
+---
+
+## The companion, who is already in every zone
+
+Every zone is built with a second figure beside the MC's start mark, and `CompanionPresence`
+switches it off again at runtime when the player did not bring anybody along. That way round is
+deliberate: the scenes are saved in the editor and who comes along is a runtime fact, so the
+figure has to exist in the saved scene and be taken away rather than conjured into it.
+
+Two things follow from that, and they matter when you are working on a zone:
+
+- **Opening a zone straight from the editor keeps the companion.** There is no trip out of the
+  base, so `CompanionPresence` leaves them standing there and names them after the object. That is
+  how to look at them without driving out from the colony first.
+- **They are the MC's own body.** `MakeCompanion` is `MakeWalkable` plus `MakeArmed` — the same two
+  calls the MC gets — with `Steering.Code` instead of the keys, so `CompanionDriver` holds the
+  input override that the keyboard would otherwise be writing. Nothing about walking, shooting,
+  stamina or being hurt exists twice.
+
+The one trap: the companion carries a `PlayerInputReader`, because that is the surface its AI
+writes to. Anything that wants to know whether a figure is the player must therefore ask for a
+`CompanionPresence` as well — `CharacterVitals`, `CharacterStamina` and `PlayerAptitude` all do,
+and all three were wrong until they did. A new component that tests only for the reader will
+quietly treat the companion as the player and drive the player's HUD from the wrong lungs.
+
+Follow distances, engage range and the line-of-fire cone are on `BalanceConfig` under
+**Companions**; the decisions themselves are in `CompanionPlan`, which is a plain class with no
+`MonoBehaviour` in it and is where to add a behaviour rather than in the driver.

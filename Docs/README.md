@@ -108,6 +108,53 @@ furniture, shelving, barrels, rubble and scrub, on a magenta key colour that has
 the set is cut. Enough to dress zone interiors and the ground around the plot; the fence row is the
 obvious upgrade for the site's own perimeter, which currently borrows the town set's garden fencing.
 
+### How the furniture was cut out of it
+
+The furniture half of that sheet is now in the project as 72 sprites under
+`Assets/_Project/Art/Sprites/Props/Ruins/`, and `ZombieGame.Editor.Art.RuinsArt` is the only place
+their names are written down. The cut was done offline, so it is repeatable rather than a one-off:
+
+1. **Key out the magenta.** A pixel is background where `r - g > 45 && b - g > 45 && r > 90 &&
+   b > 90`. A narrower key leaves a magenta fringe on every anti-aliased edge, which is the one
+   mistake that shows up only once the sprites are in a scene.
+2. **Label what is left.** Connected components of non-background pixels, four-connected, each
+   component's bounding box cut out as its own PNG. The sheet yields 196 pieces; the ones worth
+   keeping are listed by index and given a name.
+3. **Draw the rings.** Every piece that can hold loot also gets a `*_outline.png` beside it: the
+   same silhouette grown by a pixel or two in light green, drawn behind the piece so the green
+   shows only where it sticks out. 28 of the 72 are containers, so there are 100 files in all.
+
+The importer (`PixelArtRules`) gives everything under `Art/Sprites/` the project's settings — point
+filtering, no compression, 64 PPU, full rect — and anything in a `Props` folder a bottom-centre
+pivot, which is what lets a piece stand on the cell it was put on rather than hover over it.
+
+Two rules hold the set together, and `RuinsFurnitureTests` fails if either breaks. Every name
+`RuinsArt` mentions has a sprite behind it, because a missing one falls back to a crate silently.
+And no piece is both a container and scenery: a shelf the player has learnt to search has to be
+searchable every time they see one.
+
+## Zombies
+
+`Zombies/king_sheet.webp` — the Dead King of Schloss Schwanstein: eight poses on a 4×2 grid of
+roughly 490 px figures, alpha already cut. Front, back and two side views, walking on the top row
+and attacking on the bottom.
+
+**Cut** as `king_*` into `Assets/_Project/Art/Sprites/Zombies/`. The job is the one every zombie
+sheet is: the skin format has six poses and no back view, so the two back cells are cut past the
+way they are on every other sheet. Of the four side cells only three are usable — the sheet draws
+two right-facing walks and one lunge each way — so the left-hand walk is the right-hand one
+mirrored. The figures are found by the columns and rows that carry any alpha, each one scaled by
+the **same** factor (the front walk, 490 px, down to 100) so the lunges do not come out a
+different size than the walks, and placed on a 128×128 canvas by the centre of its own feet, not
+by the middle of its bounding box: centring the bounding box would swing the body sideways on the
+poses where the sword sticks out. Scaled by averaging the source box behind each output pixel
+rather than by nearest neighbour, which at a fifth of the size throws away four pixels in five.
+
+He is 128 px where every other zombie is 64, which at 64 PPU makes him about one and three
+quarter tiles tall against a Walker's one — that is the whole of "he looks like a boss", and it
+needed no code. `ZombieGame/Content/Rebuild Zombie Skins` turns the six files into `king.asset`
+and the scene builder attaches it to the kind whose display name is `King`.
+
 ## The map of Europe
 
 The strategic map is one painted picture, not a tilemap. It arrived as a pack —
@@ -140,9 +187,16 @@ player can see, so the pin follows the painting rather than the atlas.
 ### Two steps, one picture
 
 There are no per-region map images in the pack — only a `submap_<id>` field naming one. Rather
-than wait for five more paintings, the region view is the same picture: magnified by a whole
-number and slid so the region fills the window. The structure is what matters, and real regional
-art can replace the crop later without changing any of it.
+than wait for five more paintings, the region view is the same picture, magnified and slid so
+that the region fills the window. The structure is what matters, and real regional art can
+replace the crop later without changing any of it.
+
+**Where the frame comes from.** The pack records a `bbox` per region, in the picture's own
+pixels. `WorldLibrary` carries those boxes verbatim and turns them into the region's centre and
+size in map units, so the region's view is the region. It was not always so: the frames used to
+be typed in beside each region, and "the Iberian Peninsula" opened on the coast around Barcelona
+with France along the top for as long as nobody clicked it. A frame chosen by hand looks right
+in a table and wrong on the screen.
 
 How it is put together in the scene:
 
@@ -152,12 +206,18 @@ How it is put together in the scene:
   art and have to move and magnify with the coastline they trace.
 - **Markers** is a second layer over the window that nothing magnifies. Region names, place dots
   and place names live here and are *placed*, never scaled: a pin has to stay the size of a pin
-  at every magnification. Both layers are driven from the same two numbers — the frame's centre
-  and the whole-number zoom — so they cannot drift apart.
+  at every magnification. Both layers are driven from the same two numbers — where the view is
+  centred and how far it is zoomed — so they cannot drift apart.
+- **Map Pan Zoom** sits on the window and turns a wheel and a held button into
+  `WorldMapPresenter.ZoomBy` and `DragBy`. Pointer events rather than a component reading the
+  mouse, so the map is not dragged while the player is using the trip panel.
 
-Each region's zoom is worked out rather than typed: the largest whole number at which the
-region's frame still fits the window. Today that is 4 for the British Isles and Scandinavia, 5
-for Iberia, 3 for Central Europe and 2 for the East, whose two places are a thousand km apart.
+A region's view opens at the magnification where the whole region just fits the window, and that
+is also as far back out as the wheel goes — today about 4.5× for the British Isles, 5× for
+Iberia, 2.4× for Scandinavia and Central Europe, and 1.1× for the East, which is half the
+continent. From there the player zooms and drags freely, up to eight times. One notch in over a
+region on the map of Europe opens that region instead of magnifying the continent, and one notch
+out of a region shown whole goes back to Europe — the two steps are a wheel apart.
 
 ## What a character sheet is worth
 
