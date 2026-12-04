@@ -13,8 +13,11 @@ namespace ZombieGame.UI
     /// PROJECT.md §7. Europe is drawn at a few hundred pixels across, which is about fifteen km
     /// to the pixel — every town the colony can actually reach lands on the same handful of
     /// pixels, and their names pile into one smear. So the continent is for choosing a region
-    /// and nothing else, and the places live one step in: the same painted map, magnified by a
-    /// whole number and framed on that region, with only its own pins on it.
+    /// and nothing else, and the places live one step in: the same painted map, framed on that
+    /// region's own bounds so the whole of it fills the window, with only its own pins on it.
+    /// From there the map can be leaned into and dragged about, which is what
+    /// <see cref="ZoomBy"/> and <see cref="DragBy"/> are for; <see cref="MapPanZoom"/> on the
+    /// window turns a wheel and a held button into those two calls.
     /// The presenter owns no rules: what a trip costs and whether it can be made comes from
     /// <see cref="WorldDeparture"/>, so the price on the panel and the fuel actually taken out
     /// of the yard are the same number worked out once.
@@ -70,6 +73,14 @@ namespace ZombieGame.UI
         [SerializeField]
         private Text? _fuel;
 
+        [Tooltip("Who is coming along, and what the yard packs for them.")]
+        [SerializeField]
+        private Text? _companion;
+
+        [Tooltip("Steps through the colony's people and back to nobody.")]
+        [SerializeField]
+        private Button? _takeAlong;
+
         [Tooltip("Sends the squad.")]
         [SerializeField]
         private Button? _go;
@@ -95,6 +106,21 @@ namespace ZombieGame.UI
         [SerializeField]
         private Color _chosen = new(0.70f, 0.86f, 0.55f, 1f);
 
+        [Tooltip("The closest the map can be leaned into, as a multiple of the painting.")]
+        [SerializeField]
+        [Min(1f)]
+        private float _mostZoom = 8f;
+
+        [Tooltip("How much one notch of the wheel changes the magnification.")]
+        [SerializeField]
+        [Min(1.01f)]
+        private float _perNotch = 1.25f;
+
+        [Tooltip("How far Europe can be leaned into before the region under the cursor opens.")]
+        [SerializeField]
+        [Min(1f)]
+        private float _opensAt = 1.2f;
+
         /// <summary>
         /// The region being looked into, or null while the whole of Europe is on screen.
         /// </summary>
@@ -116,8 +142,33 @@ namespace ZombieGame.UI
         public string CostText => _cost == null ? string.Empty : _cost.text;
 
         /// <summary>How far the map is magnified right now.</summary>
-        public int Zoom =>
-            Inside == null || _viewport == null ? 1 : Inside.ZoomInto(_viewport.rect.size);
+        public float Zoom { get; private set; } = 1f;
+
+        /// <summary>
+        /// How far the view has been dragged off the middle of what it is showing, in map units.
+        /// </summary>
+        public Vector2 Pan { get; private set; }
+
+        /// <summary>
+        /// The closest the map can be zoomed back out to from where it is: the whole region in
+        /// a region's own view, and the painting at its drawn size on Europe.
+        /// </summary>
+        public float FitZoom =>
+            Inside == null || _viewport == null ? 1f : Inside.ZoomInto(_viewport.rect.size);
+
+        /// <summary>The middle of what the view is showing, in map units.</summary>
+        private Vector2 Middle => (Inside == null ? Vector2.zero : Inside.FrameCentre) + Pan;
+
+        /// <summary>
+        /// Which point of the map is under a point in the window, both measured from the middle.
+        /// </summary>
+        /// <remarks>
+        /// The inverse of where a pin goes, and the whole of what zooming about the cursor
+        /// means: the point this returns before the wheel is turned is the point it returns
+        /// after.
+        /// </remarks>
+        public Vector2 MapPointAt(Vector2 window) =>
+            Middle + (window / Mathf.Max(0.01f, Zoom));
 
         private void Awake()
         {
@@ -148,6 +199,7 @@ namespace ZombieGame.UI
                 overlay.Button?.onClick.AddListener(() => PickRegion(chosen.Region));
             }
 
+            _takeAlong?.onClick.AddListener(NextCompanion);
             _go?.onClick.AddListener(Go);
             _enter?.onClick.AddListener(Enter);
             _back?.onClick.AddListener(Back);
@@ -156,6 +208,7 @@ namespace ZombieGame.UI
             // moment the map appears rather than asking to be clicked first.
             NodeDefinition? home = _atlas == null ? null : _atlas.Home;
             PickedRegion = home == null ? null : home.Region;
+            Rest();
             Draw();
         }
 
@@ -171,6 +224,7 @@ namespace ZombieGame.UI
                 overlay?.Button?.onClick.RemoveAllListeners();
             }
 
+            _takeAlong?.onClick.RemoveAllListeners();
             _go?.onClick.RemoveAllListeners();
             _enter?.onClick.RemoveAllListeners();
             _back?.onClick.RemoveAllListeners();
@@ -206,7 +260,141 @@ namespace ZombieGame.UI
             // Europe opens on the colony's own region: a panel with nothing in it reads as a
             // screen that has not finished loading.
             Picked = _atlas == null ? null : _atlas.NearestIn(region);
+            Rest();
             Draw();
+        }
+
+        /// <summary>
+        /// Leans the map in or out, keeping whatever is under the cursor under the cursor.
+        /// </summary>
+        /// <param name="notches">
+        /// Wheel notches, forward positive. A fraction of a notch zooms by a fraction, so a
+        /// trackpad does not jump a whole step per flick.
+        /// </param>
+        /// <param name="at">
+        /// Where the cursor is in the window, measured from its middle. A map that zooms about
+        /// its own centre walks whatever the player was looking at off the screen.
+        /// </param>
+        public void ZoomBy(float notches, Vector2 at)
+        {
+            if (Mathf.Approximately(notches, 0f))
+            {
+                return;
+            }
+
+            // Leaning into the continent is how a player asks to see a region: one notch over
+            // Spain opens the map of Iberia rather than magnifying a continent with no pins on
+            // it. Over open sea, where there is no region to open, it magnifies as usual.
+            // Leaning back out of a region that is already shown whole leaves it the same way,
+            // so the wheel goes in and out of the two steps on its own.
+            if (Inside == null && notches > 0f && Zoom * _perNotch > _opensAt)
+            {
+                RegionDefinition? under = RegionAt(MapPointAt(at));
+                if (under != null)
+                {
+                    Enter(under);
+                    return;
+                }
+            }
+
+            if (Inside != null && notches < 0f && Zoom <= FitZoom + 0.001f)
+            {
+                Back();
+                return;
+            }
+
+            float wanted = Mathf.Clamp(
+                Zoom * Mathf.Pow(_perNotch, notches), FitZoom, Mathf.Max(FitZoom, _mostZoom));
+            if (Mathf.Approximately(wanted, Zoom))
+            {
+                return;
+            }
+
+            // The map point the cursor is over, before and after: the difference is the pan.
+            Vector2 held = Middle + (at / Zoom);
+            Zoom = wanted;
+            Pan += held - (at / Zoom) - Middle;
+            Hold();
+            Draw();
+        }
+
+        /// <summary>Drags the map under the cursor.</summary>
+        /// <param name="delta">How far the cursor moved, in window pixels.</param>
+        public void DragBy(Vector2 delta)
+        {
+            if (delta == Vector2.zero)
+            {
+                return;
+            }
+
+            // The map follows the hand, so the view moves the other way.
+            Pan -= delta / Mathf.Max(0.01f, Zoom);
+            Hold();
+            Draw();
+        }
+
+        /// <summary>
+        /// Which region a point on the map falls in, or null for open sea.
+        /// </summary>
+        /// <remarks>
+        /// The smallest region that holds it, because the boxes overlap: Eastern Europe's box
+        /// reaches halfway across the continent and would otherwise answer for Berlin.
+        /// </remarks>
+        public RegionDefinition? RegionAt(Vector2 point)
+        {
+            RegionDefinition? best = null;
+            float smallest = float.MaxValue;
+
+            foreach (WorldRegionView overlay in _regions)
+            {
+                RegionDefinition? region = overlay == null ? null : overlay.Region;
+                if (region == null || !region.Bounds.Contains(point))
+                {
+                    continue;
+                }
+
+                float area = region.FrameSize.x * region.FrameSize.y;
+                if (area < smallest)
+                {
+                    smallest = area;
+                    best = region;
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>Puts the view back where opening it put it.</summary>
+        public void Rest()
+        {
+            Zoom = FitZoom;
+            Pan = Vector2.zero;
+            Hold();
+        }
+
+        /// <summary>
+        /// Keeps the view on the painting.
+        /// </summary>
+        /// <remarks>
+        /// Dragged far enough, a map with nothing holding it leaves the window showing the
+        /// backing colour, and nothing on screen says which way the map went. Where the view is
+        /// wider than the painting there is nothing to hold it to, so that axis is centred.
+        /// </remarks>
+        private void Hold()
+        {
+            if (_viewport == null || _atlas == null || _atlas.Projection == null)
+            {
+                return;
+            }
+
+            Vector2 half = _viewport.rect.size / (2f * Mathf.Max(0.01f, Zoom));
+            Vector2 edge = (_atlas.Projection.Size * 0.5f) - half;
+            Vector2 middle = Middle;
+            Vector2 held = new(
+                edge.x <= 0f ? 0f : Mathf.Clamp(middle.x, -edge.x, edge.x),
+                edge.y <= 0f ? 0f : Mathf.Clamp(middle.y, -edge.y, edge.y));
+
+            Pan += held - middle;
         }
 
         /// <summary>Back out: to Europe from a region, to the colony from Europe.</summary>
@@ -220,6 +408,7 @@ namespace ZombieGame.UI
 
             Inside = null;
             Picked = null;
+            Rest();
             Draw();
         }
 
@@ -250,10 +439,19 @@ namespace ZombieGame.UI
         /// <summary>Back to the colony.</summary>
         public void GoHome() => _departure?.GoHome();
 
+        /// <summary>
+        /// How far the colony can drive, in kilometres, which is what opens a region.
+        /// </summary>
+        /// <remarks>
+        /// The same number the panel and the overlays are drawn from, said once so that a caller
+        /// asking what is in reach cannot disagree with what the map shows.
+        /// </remarks>
+        public int Reach => _atlas == null || _atlas.Rules == null ? 0 : _atlas.Rules.Range;
+
         private void Draw()
         {
             TravelRules? rules = _atlas == null ? null : _atlas.Rules;
-            int reach = rules == null ? 0 : rules.Range;
+            int reach = Reach;
 
             Frame();
             DrawRegions(reach);
@@ -275,10 +473,60 @@ namespace ZombieGame.UI
                     : $"IN THE YARD  {_departure.Fuel}";
             }
 
+            if (_companion != null)
+            {
+                _companion.text = CompanionLine();
+            }
+
+            if (_takeAlong != null)
+            {
+                // Nothing to step through in a colony of one. Left visible rather than hidden so
+                // the player can see that taking somebody is a thing the map does at all.
+                _takeAlong.interactable = _departure != null && _departure.Roster > 0;
+            }
+
             if (_backLabel != null)
             {
                 _backLabel.text = Inside == null ? "BACK TO THE PLOT" : "BACK TO EUROPE";
             }
+        }
+
+        /// <summary>
+        /// Who is coming along, with what the yard packs for them.
+        /// </summary>
+        /// <remarks>
+        /// The rounds are on the same line on purpose: the cost of the second gun is the whole
+        /// decision (PROJECT.md §9), and a name on its own reads as a free upgrade.
+        /// </remarks>
+        private string CompanionLine()
+        {
+            if (_departure == null)
+            {
+                return string.Empty;
+            }
+
+            if (_departure.Roster <= 0)
+            {
+                return "NOBODY TO TAKE";
+            }
+
+            string who = _departure.CompanionName;
+            if (who.Length == 0)
+            {
+                return "GOING ALONE";
+            }
+
+            int packed = _departure.CompanionRounds;
+            return packed > 0
+                ? $"TAKING  {who.ToUpperInvariant()}  ({packed} ROUNDS)"
+                : $"TAKING  {who.ToUpperInvariant()}  (NO ROUNDS TO SPARE)";
+        }
+
+        /// <summary>Steps the companion pick on by one. Wired to the button.</summary>
+        public void NextCompanion()
+        {
+            _departure?.NextCompanion();
+            Draw();
         }
 
         /// <summary>
@@ -291,21 +539,17 @@ namespace ZombieGame.UI
         /// </remarks>
         private void Frame()
         {
-            int zoom = Zoom;
-            Vector2 centre = Inside == null ? Vector2.zero : Inside.FrameCentre;
-
             if (_picture != null)
             {
-                _picture.localScale = new Vector3(zoom, zoom, 1f);
-                _picture.anchoredPosition = -centre * zoom;
+                _picture.localScale = new Vector3(Zoom, Zoom, 1f);
+                _picture.anchoredPosition = -Middle * Zoom;
             }
         }
 
         /// <summary>Where a point on the map lands in the window as it is framed now.</summary>
         private Vector2 Place(Vector2 point)
         {
-            Vector2 centre = Inside == null ? Vector2.zero : Inside.FrameCentre;
-            return (point - centre) * Zoom;
+            return (point - Middle) * Zoom;
         }
 
         private void DrawRegions(int reach)

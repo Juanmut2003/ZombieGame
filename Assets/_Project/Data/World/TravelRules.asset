@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: ZombieGame.World::ZombieGame.World.TravelRules
   _fuelPerHundredKm: 1
   _leastFuel: 2
-  _range: 600
+  _range: 800

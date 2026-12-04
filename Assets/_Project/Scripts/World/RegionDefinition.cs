@@ -46,11 +46,11 @@ namespace ZombieGame.World
         [SerializeField]
         private Vector2 _marker;
 
-        [Tooltip("The middle of the piece of map the region's own view shows, in map units.")]
+        [Tooltip("The middle of the region on the drawn map, in map units.")]
         [SerializeField]
         private Vector2 _frameCentre;
 
-        [Tooltip("How much map the region's own view shows, in map units.")]
+        [Tooltip("How much of the drawn map the region covers, in map units.")]
         [SerializeField]
         private Vector2 _frameSize = new(80f, 60f);
 
@@ -86,36 +86,42 @@ namespace ZombieGame.World
         public Vector2 Marker => _marker;
 
         /// <summary>
-        /// The piece of map the region's own view shows: where its middle is and how much of
-        /// the continent fits in it, both in map units.
+        /// Where the region sits on the drawn map: the middle of it and how much map it covers,
+        /// both in map units.
         /// </summary>
         /// <remarks>
-        /// Framed around the places in the region rather than around the region's coastline. A
-        /// view of the whole of Eastern Europe is mostly empty steppe with two pins in a corner
-        /// of it; what the player came to look at is the pins.
+        /// The bounds of the region itself, taken from the map pack that drew it, not a frame
+        /// chosen by hand around its places. Chosen by hand is how the view of "the Iberian
+        /// Peninsula" came to be the coast around Barcelona with France along the top: nothing
+        /// about a frame typed in beside a region looks wrong until somebody opens it.
         /// </remarks>
         public Vector2 FrameCentre => _frameCentre;
 
-        /// <summary>How much map the region's own view shows, in map units.</summary>
+        /// <summary>How much of the drawn map the region covers, in map units.</summary>
         public Vector2 FrameSize => _frameSize;
 
+        /// <summary>The region's own piece of the map, in map units.</summary>
+        public Rect Bounds => new(_frameCentre - (_frameSize * 0.5f), _frameSize);
+
         /// <summary>
-        /// How far the region's view magnifies the map to fill <paramref name="viewport"/>.
+        /// How far the map has to be magnified for the whole region to fill
+        /// <paramref name="viewport"/>.
         /// </summary>
         /// <remarks>
-        /// Whole numbers only, and never below one. The map is painted pixel art: magnified two
-        /// and a half times, every pixel in it becomes two pixels in one place and three in the
-        /// next, and the coastline grows a stagger that was never drawn.
+        /// Where the region's own view opens, and the closest it can be zoomed back out to. Not
+        /// rounded to a whole number: a stepped zoom keeps every painted pixel square, and being
+        /// able to lean in was wanted more than that. Never below one, because zooming out past
+        /// the painting shows the empty space around it.
         /// </remarks>
-        public int ZoomInto(Vector2 viewport)
+        public float ZoomInto(Vector2 viewport)
         {
             if (_frameSize.x <= 0f || _frameSize.y <= 0f)
             {
-                return 1;
+                return 1f;
             }
 
             float fit = Mathf.Min(viewport.x / _frameSize.x, viewport.y / _frameSize.y);
-            return Mathf.Max(1, Mathf.FloorToInt(fit));
+            return Mathf.Max(1f, fit);
         }
 
         /// <summary>Whether a colony that can travel this far may go here at all.</summary>

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using ZombieGame.Core.SceneFlow;
+using ZombieGame.Editor.Art;
 using ZombieGame.World;
 
 namespace ZombieGame.Editor.Content
@@ -21,8 +22,8 @@ namespace ZombieGame.Editor.Content
     /// No distance is typed in. Every range is the drive from the colony, worked out from the
     /// coordinates when this runs — a hand-typed km that disagrees with the pin it belongs to is
     /// the one error on a map nobody spots.
-    /// Most nodes have no zone yet. That is deliberate and visible: the map shows how far the
-    /// colony could go long before there is something to do at the end of every road.
+    /// Every place has a zone, but there are three of them to twelve places, so places of a kind
+    /// share one — see <see cref="ZoneFor"/>. A place names its own only where it has one.
     /// </remarks>
     public static class WorldLibrary
     {
@@ -45,8 +46,7 @@ namespace ZombieGame.Editor.Content
                 int opensAt,
                 Color tint,
                 Vector2 marker,
-                Vector2 frameCentre,
-                Vector2 frameSize)
+                Rect box)
             {
                 Id = id;
                 Name = name;
@@ -56,8 +56,7 @@ namespace ZombieGame.Editor.Content
                 OpensAt = opensAt;
                 Tint = tint;
                 Marker = marker;
-                FrameCentre = frameCentre;
-                FrameSize = frameSize;
+                Box = box;
             }
 
             public string Id { get; }
@@ -76,9 +75,16 @@ namespace ZombieGame.Editor.Content
 
             public Vector2 Marker { get; }
 
-            public Vector2 FrameCentre { get; }
-
-            public Vector2 FrameSize { get; }
+            /// <summary>
+            /// Where the region is on the painted map, in the picture's own pixels, counted
+            /// down from its top-left corner.
+            /// </summary>
+            /// <remarks>
+            /// Copied from <c>Docs/europe_regions.json</c>, which is the pack the map came in
+            /// and the provenance of everything about the picture. Kept in the pack's own
+            /// numbers rather than converted by hand, so a reader can hold the two side by side.
+            /// </remarks>
+            public Rect Box { get; }
         }
 
         private readonly struct Place
@@ -141,7 +147,7 @@ namespace ZombieGame.Editor.Content
 
             TravelRules rules = Rules();
             MapProjection projection = Projection();
-            Dictionary<string, RegionDefinition> regions = Regions();
+            Dictionary<string, RegionDefinition> regions = Regions(projection);
             List<NodeDefinition> places = Places(regions, projection);
 
             WorldAtlas atlas = Load() ?? ScriptableObject.CreateInstance<WorldAtlas>();
@@ -190,12 +196,14 @@ namespace ZombieGame.Editor.Content
             AssetDatabase.CreateAsset(rules, RulesPath);
 
             // Only on the first write: a rebuild that reset these would undo every tuning pass.
-            // One can of fuel per hundred km of road, and six hundred km in the tank — enough to
-            // work Central Europe and not nearly enough to leave it.
+            // One can of fuel per hundred km of road, and eight hundred km in the tank — the
+            // near half of Central Europe and the crossing to Britain, and nothing beyond that.
+            // Five places to drive to out of twelve is a run; one is an errand, and the whole
+            // map at once is a menu of zones.
             var serialized = new SerializedObject(rules);
             serialized.FindProperty("_fuelPerHundredKm").intValue = 1;
             serialized.FindProperty("_leastFuel").intValue = 2;
-            serialized.FindProperty("_range").intValue = 600;
+            serialized.FindProperty("_range").intValue = 800;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return rules;
         }
@@ -228,12 +236,12 @@ namespace ZombieGame.Editor.Content
         /// The five parts of Europe.
         /// </summary>
         /// <remarks>
-        /// Markers are where the pack puts each region's name on the painted map. Frames are
-        /// chosen here instead: they are what the region's own view shows, drawn around the
-        /// places in the region rather than around its coastline, because a view of all of
-        /// Eastern Europe is mostly empty steppe with two pins in the corner of it.
+        /// Markers are where the pack puts each region's name on the painted map, and boxes are
+        /// where the pack says the region itself is. Both come from the picture rather than from
+        /// anybody's judgement: a frame typed in beside a region is how the view of "the Iberian
+        /// Peninsula" came to be the coast around Barcelona with France along the top.
         /// </remarks>
-        private static Dictionary<string, RegionDefinition> Regions()
+        private static Dictionary<string, RegionDefinition> Regions(MapProjection projection)
         {
             var table = new[]
             {
@@ -242,31 +250,31 @@ namespace ZombieGame.Editor.Content
                     "Where it started. Paris and Berlin have fallen and the motorways are "
                     + "graveyards. The best pickings anywhere, and the biggest hordes.",
                     0, new Color(0.84f, 0.76f, 0.54f, 1f),
-                    new Vector2(-40f, -21f), new Vector2(-52f, -44f), new Vector2(80f, 96f)),
+                    new Vector2(-40f, -21f), new Rect(267f, 372f, 354f, 411f)),
                 new Region(
                     "Region_Britain", "The British Isles", "Quarantine island", 3,
                     "The Channel is closed and the navy still patrols it. London burns; "
                     + "Scotland and Ireland are said to be half safe.",
                     750, new Color(0.64f, 0.74f, 0.82f, 1f),
-                    new Vector2(-89f, 12f), new Vector2(-90f, 0f), new Vector2(70f, 70f)),
+                    new Vector2(-89f, 12f), new Rect(213f, 288f, 168f, 198f)),
                 new Region(
                     "Region_Nordic", "Scandinavia", "Cold refuge", 2,
                     "The cold makes the dead slow. Endless forest and bunkers in the fjords — "
                     + "but the winter kills just as surely.",
                     1000, new Color(0.62f, 0.80f, 0.78f, 1f),
-                    new Vector2(-12f, 77f), new Vector2(-29f, 51f), new Vector2(90f, 66f)),
+                    new Vector2(-12f, 77f), new Rect(186f, 9f, 543f, 369f)),
                 new Region(
                     "Region_Iberia", "The Iberian Peninsula", "Quiet corner", 1,
                     "Hot, dry and thinly settled. Abandoned villages, farms, and a survivors' "
                     + "camp on the Portuguese coast.",
                     1650, new Color(0.88f, 0.72f, 0.46f, 1f),
-                    new Vector2(-137f, -100f), new Vector2(-100f, -90f), new Vector2(80f, 60f)),
+                    new Vector2(-137f, -100f), new Rect(129f, 621f, 234f, 177f)),
                 new Region(
                     "Region_East", "Eastern Europe", "Military zone", 4,
                     "Behind the wall on the eastern border the army is still holding. Closed "
                     + "zones, bunkers and armour. You need a plan to get in.",
                     2250, new Color(0.82f, 0.54f, 0.50f, 1f),
-                    new Vector2(48f, 4f), new Vector2(57f, -46f), new Vector2(70f, 150f)),
+                    new Vector2(48f, 4f), new Rect(537f, 0f, 663f, 822f)),
             };
 
             var written = new Dictionary<string, RegionDefinition>(table.Length);
@@ -289,14 +297,64 @@ namespace ZombieGame.Editor.Content
                 serialized.FindProperty("_opensAtRange").intValue = region.OpensAt;
                 serialized.FindProperty("_tint").colorValue = region.Tint;
                 serialized.FindProperty("_marker").vector2Value = region.Marker;
-                serialized.FindProperty("_frameCentre").vector2Value = region.FrameCentre;
-                serialized.FindProperty("_frameSize").vector2Value = region.FrameSize;
+                serialized.FindProperty("_frameCentre").vector2Value =
+                    MiddleOf(region.Box, projection);
+                serialized.FindProperty("_frameSize").vector2Value = SizeOf(region.Box);
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 written[region.Id] = asset;
             }
 
             return written;
         }
+
+        /// <summary>How big a piece of map the pack's box is, in map units.</summary>
+        /// <remarks>
+        /// The pack measures in the picture's own pixels, three of which make one art pixel, and
+        /// one art pixel is one map unit. <see cref="MapArt.DrawnScale"/> is that three, said in
+        /// one place so the map and its data cannot disagree about it.
+        /// </remarks>
+        private static Vector2 SizeOf(Rect box) =>
+            new(box.width / MapArt.DrawnScale, box.height / MapArt.DrawnScale);
+
+        /// <summary>
+        /// Where the middle of the pack's box lands on the placed map, in map units.
+        /// </summary>
+        /// <remarks>
+        /// The pack counts down from the top-left corner of the picture, the way every image
+        /// does. The map is hung from its middle with y upwards, the way uGUI measures. This is
+        /// the same turn <see cref="MapProjection.PointFor"/> makes for a pin, made once more
+        /// for a region.
+        /// </remarks>
+        private static Vector2 MiddleOf(Rect box, MapProjection projection)
+        {
+            Vector2 size = projection.Size;
+            return new Vector2(
+                (box.center.x / MapArt.DrawnScale) - (size.x * 0.5f),
+                (size.y * 0.5f) - (box.center.y / MapArt.DrawnScale));
+        }
+
+        /// <summary>
+        /// Which zone a kind of place opens, until each place has one of its own.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §7. Three zones and twelve places, so places of a kind share: a town is
+        /// the town, a factory or a checkpoint the depot, a farm or a camp the farm. The map
+        /// keeps the half of its promise that matters — it says what kind of place is at the end
+        /// of the road, and that is what the squad finds. A place that names its own zone in the
+        /// table keeps it; this is only the fallback.
+        /// </remarks>
+        private static string ZoneFor(NodeKind kind) => kind switch
+        {
+            NodeKind.Town => GameScenes.MissionTown,
+            NodeKind.Hospital => GameScenes.MissionTown,
+            NodeKind.Factory => GameScenes.MissionDepot,
+            NodeKind.Checkpoint => GameScenes.MissionDepot,
+            NodeKind.Farm => GameScenes.MissionFarm,
+            NodeKind.FactionCamp => GameScenes.MissionFarm,
+
+            // The colony's own site is not somewhere it drives to.
+            _ => string.Empty,
+        };
 
         /// <summary>
         /// Every place on the map.
@@ -336,7 +394,7 @@ namespace ZombieGame.Editor.Content
                     10.75f, 47.75f,
                     "Somebody took the castle and means to keep it. They are counting guns, "
                     + "not survivors.",
-                    string.Empty),
+                    GameScenes.MissionCastle),
                 new Place(
                     "Node_Paris", "Paris", NodeKind.Hospital, HomeRegion,
                     1f, 48.6f,
@@ -414,7 +472,8 @@ namespace ZombieGame.Editor.Content
                 serialized.FindProperty("_latitude").floatValue = place.Latitude;
                 serialized.FindProperty("_range").intValue = range;
                 serialized.FindProperty("_blurb").stringValue = place.Blurb;
-                serialized.FindProperty("_zoneScene").stringValue = place.Zone;
+                serialized.FindProperty("_zoneScene").stringValue =
+                    string.IsNullOrEmpty(place.Zone) ? ZoneFor(place.Kind) : place.Zone;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 written.Add(asset);
             }

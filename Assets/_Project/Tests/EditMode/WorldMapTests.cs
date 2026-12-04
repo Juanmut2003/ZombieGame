@@ -1,6 +1,7 @@
 #nullable enable
 using NUnit.Framework;
 using UnityEngine;
+using ZombieGame.Core.SceneFlow;
 using ZombieGame.Editor.Art;
 using ZombieGame.Editor.Content;
 using ZombieGame.World;
@@ -123,21 +124,22 @@ namespace ZombieGame.Tests.EditMode
         {
             WorldAtlas atlas = Atlas();
 
-            NodeDefinition? empty = null;
-            foreach (NodeDefinition node in atlas.Nodes)
+            // Every place on the map leads somewhere today, so the one with nothing at the end
+            // of the road is made here. The rule outlives the table: the next place added to
+            // the map arrives without a zone, and it has to say so rather than load an empty
+            // scene name.
+            var empty = ScriptableObject.CreateInstance<NodeDefinition>();
+            try
             {
-                if (node != null && !node.IsHome && !node.CanBeVisited
-                    && atlas.Rules!.InRange(node.Range))
-                {
-                    empty = node;
-                    break;
-                }
+                Assert.That(empty.CanBeVisited, Is.False, "a fresh node already has a zone");
+
+                TravelPlan plan = TravelPlan.For(atlas.Rules, empty, 999, freeToday: true);
+                Assert.That(plan.Verdict, Is.EqualTo(TravelVerdict.NothingThere));
             }
-
-            Assert.That(empty, Is.Not.Null, "nothing on the map is still to come");
-
-            TravelPlan plan = TravelPlan.For(atlas.Rules, empty, 999, freeToday: true);
-            Assert.That(plan.Verdict, Is.EqualTo(TravelVerdict.NothingThere));
+            finally
+            {
+                Object.DestroyImmediate(empty);
+            }
         }
 
         [Test]
@@ -335,11 +337,10 @@ namespace ZombieGame.Tests.EditMode
                 Assert.That(region.FrameSize.x, Is.GreaterThan(0f), $"{region.Id} has no frame");
                 Assert.That(region.FrameSize.y, Is.GreaterThan(0f), $"{region.Id} has no frame");
 
-                // The region view is a window onto the painted map, framed by hand. A place
-                // outside its own region's frame is a pin the player can never see or click,
-                // and nothing about the map looks wrong when it happens.
-                Rect frame = new(
-                    region.FrameCentre - (region.FrameSize / 2f), region.FrameSize);
+                // The region view opens framed on exactly this piece of map. A place outside its
+                // own region's bounds is a pin the player can never see or click, and nothing
+                // about the map looks wrong when it happens.
+                Rect frame = region.Bounds;
 
                 foreach (NodeDefinition node in atlas.Nodes)
                 {
@@ -357,27 +358,90 @@ namespace ZombieGame.Tests.EditMode
         }
 
         [Test]
-        public void EveryRegionIsMagnifiedByAWholeNumber()
+        public void ARegionsViewOpensOnTheWholeOfIt()
         {
             var window = new Vector2(440f, 300f);
 
             foreach (RegionDefinition region in Atlas().Regions)
             {
-                int zoom = region.ZoomInto(window);
+                float zoom = region.ZoomInto(window);
+                Vector2 shown = region.FrameSize * zoom;
 
-                // Whole numbers only. At two and a half times, a painted pixel becomes two
-                // pixels in one place and three in the next, and the coastline grows a stagger
-                // nobody drew.
-                Assert.That(zoom, Is.GreaterThanOrEqualTo(1), $"{region.Id} shrinks the map");
+                Assert.That(zoom, Is.GreaterThanOrEqualTo(1f), $"{region.Id} shrinks the map");
+
+                // The whole region, or the view is not a view of the region: this is the test
+                // that would have caught "the Iberian Peninsula" opening on Barcelona.
                 Assert.That(
-                    region.FrameSize.x * zoom,
-                    Is.LessThanOrEqualTo(window.x + 0.001f),
-                    $"{region.Id} is magnified past the window");
+                    shown.x, Is.LessThanOrEqualTo(window.x + 0.001f),
+                    $"{region.Id} is cut off across");
                 Assert.That(
-                    region.FrameSize.y * zoom,
-                    Is.LessThanOrEqualTo(window.y + 0.001f),
-                    $"{region.Id} is magnified past the window");
+                    shown.y, Is.LessThanOrEqualTo(window.y + 0.001f),
+                    $"{region.Id} is cut off down");
+
+                // And no further out than it has to be, or the region sits in the middle of the
+                // window with Europe around it.
+                Assert.That(
+                    Mathf.Min(window.x - shown.x, window.y - shown.y),
+                    Is.LessThan(1f),
+                    $"{region.Id} does not fill the window in either direction");
             }
+        }
+
+        [Test]
+        public void EveryPlaceTheColonyCanDriveToHasSomewhereToArrive()
+        {
+            foreach (NodeDefinition node in Atlas().Nodes)
+            {
+                if (node == null || node.IsHome)
+                {
+                    continue;
+                }
+
+                // A pin with no zone is a place the map offers and the game cannot open. Three
+                // zones to twelve places, so places of a kind share one — but every one of them
+                // leads somewhere.
+                Assert.That(
+                    node.CanBeVisited,
+                    Is.True,
+                    $"{node.Id} is on the map with nothing at the end of the road");
+                Assert.That(
+                    new[]
+                    {
+                        GameScenes.MissionTown, GameScenes.MissionDepot, GameScenes.MissionFarm,
+                        GameScenes.MissionCastle,
+                    },
+                    Does.Contain(node.ZoneScene),
+                    $"{node.Id} names a zone that is not one of the built ones");
+            }
+        }
+
+        [Test]
+        public void TheColonyStartsAbleToReachSomeOfTheMapAndNotAllOfIt()
+        {
+            WorldAtlas atlas = Atlas();
+            TravelRules? rules = atlas.Rules;
+            Assert.That(rules, Is.Not.Null, "the map has no travel rules");
+
+            int reachable = 0;
+            foreach (NodeDefinition node in atlas.Nodes)
+            {
+                if (node != null && !node.IsHome && rules!.InRange(node.Range)
+                    && atlas.Reached(node, rules.Range))
+                {
+                    reachable++;
+                }
+            }
+
+            // Enough to make a run out of, and not the whole continent. One place is an errand;
+            // all twelve is a menu of zones with a picture of Europe behind it.
+            Assert.That(
+                reachable,
+                Is.GreaterThanOrEqualTo(3),
+                "there is nowhere to drive on the first day");
+            Assert.That(
+                reachable,
+                Is.LessThan(atlas.Nodes.Count - 1),
+                "the map opens with everywhere already in reach");
         }
 
         [Test]

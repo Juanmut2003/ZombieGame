@@ -232,16 +232,26 @@ namespace ZombieGame.Tests.PlayMode
         [UnityTest]
         public IEnumerator ARegionTooFarAwaySaysWhatItWouldTake()
         {
+            // The furthest region, not merely one that asks for some range: a region whose
+            // threshold the colony has already passed is in reach, and the panel rightly says so
+            // instead of naming a number. Looking for "a region with a threshold" picked such a
+            // region the day the colony's range grew, and whether it failed came down to the
+            // order the overlays happened to be found in.
             RegionDefinition? shut = null;
             foreach (WorldRegionView overlay in Regions())
             {
-                if (overlay.Region != null && overlay.Region.OpensAtRange > 0)
+                if (overlay.Region != null
+                    && (shut == null || overlay.Region.OpensAtRange > shut.OpensAtRange))
                 {
                     shut = overlay.Region;
                 }
             }
 
-            Assert.That(shut, Is.Not.Null, "every part of Europe is open on day one");
+            Assert.That(shut, Is.Not.Null, "the map has no regions on it");
+            Assert.That(
+                shut!.OpenAt(_map.Reach),
+                Is.False,
+                "every part of Europe is open on day one, so nothing can say what it would take");
 
             _map.PickRegion(shut);
             yield return null;
@@ -251,6 +261,171 @@ namespace ZombieGame.Tests.PlayMode
                 _map.CostText,
                 Does.Contain(shut!.OpensAtRange.ToString()),
                 "a shut region does not say what would open it");
+        }
+
+        [UnityTest]
+        public IEnumerator LeaningIntoTheContinentOpensTheRegionUnderTheCursor()
+        {
+            Assert.That(_map.Inside, Is.Null);
+
+            // Europe is drawn at its own size with the middle of the picture in the middle of
+            // the window, so a point in the window is that point on the map.
+            RegionDefinition? iberia = null;
+            foreach (WorldRegionView overlay in Regions())
+            {
+                if (overlay.Region != null && overlay.Region.Id == "Region_Iberia")
+                {
+                    iberia = overlay.Region;
+                }
+            }
+
+            Assert.That(iberia, Is.Not.Null, "the map has no Iberia on it");
+
+            _map.ZoomBy(1f, iberia!.FrameCentre);
+            yield return null;
+
+            Assert.That(
+                _map.Inside,
+                Is.EqualTo(iberia),
+                "leaning into Spain magnified the continent instead of opening the region");
+            Assert.That(_map.Zoom, Is.EqualTo(_map.FitZoom).Within(0.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator LeaningBackOutOfARegionShownWholeReturnsToEurope()
+        {
+            _map.Enter();
+            yield return null;
+
+            // Already as far out as the region goes, so the next notch is a step, not a zoom.
+            _map.ZoomBy(-1f, Vector2.zero);
+            yield return null;
+
+            Assert.That(_map.Inside, Is.Null, "the wheel does not come back out of a region");
+
+            foreach (WorldNodeView pin in Pins())
+            {
+                Assert.That(
+                    pin.gameObject.activeInHierarchy,
+                    Is.False,
+                    $"{pin.Node?.Id} stayed pinned on the map of Europe");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ARegionOpensFramedOnTheWholeOfItself()
+        {
+            _map.Enter();
+            yield return null;
+
+            // Opened at the fit, which is what makes the view a view of the region rather than
+            // of a piece of it, and squarely in the middle of it.
+            Assert.That(_map.Zoom, Is.EqualTo(_map.FitZoom).Within(0.001f));
+            Assert.That(_map.Pan, Is.EqualTo(Vector2.zero));
+        }
+
+        [UnityTest]
+        public IEnumerator TheWheelLeansInAndLeavesTheCursorWhereItWas()
+        {
+            _map.Enter();
+            yield return null;
+
+            var cursor = new Vector2(60f, -40f);
+            Vector2 held = _map.MapPointAt(cursor);
+            float before = _map.Zoom;
+
+            _map.ZoomBy(2f, cursor);
+            yield return null;
+
+            Assert.That(_map.Zoom, Is.GreaterThan(before), "the wheel does not lean in");
+
+            // The point under the cursor is the one thing a zoom must not move. A map that
+            // zooms about its own middle walks whatever the player was looking at off the edge.
+            Assert.That(_map.MapPointAt(cursor).x, Is.EqualTo(held.x).Within(0.5f));
+            Assert.That(_map.MapPointAt(cursor).y, Is.EqualTo(held.y).Within(0.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator ItCannotBeZoomedBackPastTheWholeRegion()
+        {
+            _map.Enter();
+            yield return null;
+
+            _map.ZoomBy(3f, Vector2.zero);
+            yield return null;
+
+            // Back out in one pull: it stops where the whole region fits and stays in the
+            // region. Only a further notch from there is a step back out to Europe.
+            _map.ZoomBy(-8f, Vector2.zero);
+            yield return null;
+
+            Assert.That(_map.Inside, Is.Not.Null, "it left the region on the way out");
+            Assert.That(_map.Zoom, Is.EqualTo(_map.FitZoom).Within(0.001f));
+        }
+
+        [UnityTest]
+        public IEnumerator DraggingMovesTheMapUnderTheHandAndStopsAtTheEdge()
+        {
+            _map.Enter();
+            yield return null;
+
+            _map.ZoomBy(3f, Vector2.zero);
+            yield return null;
+
+            Vector2 before = _map.Pan;
+            _map.DragBy(new Vector2(30f, 0f));
+            yield return null;
+
+            Assert.That(
+                _map.Pan.x, Is.LessThan(before.x), "the map does not follow the hand");
+
+            // Far enough that nothing but the hold could stop it, then checked against the
+            // painting: dragged off the edge, the window shows the backing colour and nothing
+            // on screen says which way the map went.
+            for (int push = 0; push < 40; push++)
+            {
+                _map.DragBy(new Vector2(-200f, 0f));
+            }
+
+            yield return null;
+
+            // The left edge of the window, in map units. The painting runs from -200 to 200, so
+            // anything past that is sea the artist never drew.
+            Assert.That(
+                _map.MapPointAt(new Vector2(-220f, 0f)).x,
+                Is.GreaterThan(-201f),
+                "the view was dragged off the side of the map");
+        }
+
+        [UnityTest]
+        public IEnumerator EveryPlaceInReachCanActuallyBeDrivenTo()
+        {
+            _map.Enter();
+            yield return null;
+
+            // The run the player asked for: somewhere to go on the first day, with a zone at the
+            // end of it rather than a pin that refuses.
+            int ready = 0;
+            foreach (WorldNodeView pin in Pins())
+            {
+                NodeDefinition? node = pin.Node;
+                if (node == null || node.IsHome || node.Region != _map.Inside)
+                {
+                    continue;
+                }
+
+                _map.Pick(node);
+                if (_map.Plan.CanGo)
+                {
+                    Assert.That(
+                        node.CanBeVisited,
+                        Is.True,
+                        $"{node.Id} can be driven to and has no zone to arrive in");
+                    ready++;
+                }
+            }
+
+            Assert.That(ready, Is.GreaterThan(0), "nowhere in the home region can be reached");
         }
 
         private static WorldNodeView[] Pins() =>

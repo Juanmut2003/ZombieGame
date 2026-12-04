@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using ZombieGame.Core.Config;
 using ZombieGame.Core.SceneFlow;
 using ZombieGame.Editor.Art;
 using ZombieGame.Editor.Content;
@@ -45,7 +46,10 @@ namespace ZombieGame.Editor.Scenes
         /// <summary>Where the panel beside it sits, and how big it is.</summary>
         private static readonly Vector2 PanelCentre = new(248f, 6f);
 
-        private static readonly Vector2 PanelSize = new(400f, 300f);
+        private static readonly Vector2 PanelSize = new(400f, 340f);
+
+        /// <summary>Where the packing numbers come from.</summary>
+        private const string BalanceConfigPath = "Assets/_Project/Data/BalanceConfig.asset";
 
         /// <summary>Builds the world map scene.</summary>
         [MenuItem("ZombieGame/Scenes/Build World Map Scene")]
@@ -137,16 +141,24 @@ namespace ZombieGame.Editor.Scenes
                     panel, "Fuel", string.Empty, new Vector2(0f, -56f),
                     new Vector2(376f, 20f), 12, Muted);
 
+                // The line is the button. Who is coming along is one decision with one control,
+                // and a label with a separate button beside it would be two rows for it.
+                Button takeAlong = UiSceneParts.CreateButton(
+                    panel, "Take Along", "GOING ALONE", new Vector2(0f, -78f),
+                    new Vector2(376f, 24f), ButtonFill, Muted,
+                    widestLabel: "TAKING  SOMEBODY  (00 ROUNDS)");
+                Text companion = takeAlong.GetComponentInChildren<Text>();
+
                 // DRIVE OUT and LOOK CLOSER share a slot: only one of them is ever the thing
                 // to do next, and two buttons where there is one decision reads as a choice.
                 Button go = UiSceneParts.CreateButton(
-                    panel, "Go", "DRIVE OUT", new Vector2(0f, -92f),
+                    panel, "Go", "DRIVE OUT", new Vector2(0f, -114f),
                     new Vector2(220f, 36f), ButtonFill, Ink);
                 Button enter = UiSceneParts.CreateButton(
-                    panel, "Enter", "LOOK CLOSER", new Vector2(0f, -92f),
+                    panel, "Enter", "LOOK CLOSER", new Vector2(0f, -114f),
                     new Vector2(220f, 36f), ButtonFill, Ink);
                 Button back = UiSceneParts.CreateButton(
-                    panel, "Back", "BACK TO THE PLOT", new Vector2(0f, -132f),
+                    panel, "Back", "BACK TO THE PLOT", new Vector2(0f, -152f),
                     new Vector2(220f, 32f), ButtonFill, Muted,
                     widestLabel: "BACK TO THE PLOT");
 
@@ -155,6 +167,20 @@ namespace ZombieGame.Editor.Scenes
                 var serializedDeparture = new SerializedObject(departure);
                 serializedDeparture.FindProperty("_atlas").objectReferenceValue = atlas;
                 serializedDeparture.FindProperty("_homeScene").stringValue = GameScenes.Base;
+
+                // Without this the yard packs nothing: no medkits and no rounds, because both
+                // counts are read off the balance asset and a null one is zero of everything.
+                // The medicine and the ammunition both shipped with this reference missing, so
+                // the two systems were dead on the only route that reaches them — and the tests
+                // did not see it, because a zone opened on its own never asks the yard at all.
+                var balance = AssetDatabase.LoadAssetAtPath<BalanceConfig>(BalanceConfigPath);
+                if (balance == null)
+                {
+                    Debug.LogWarning(
+                        $"[World] no balance asset at '{BalanceConfigPath}'; the yard will pack nothing.");
+                }
+
+                serializedDeparture.FindProperty("_balance").objectReferenceValue = balance;
                 serializedDeparture.ApplyModifiedPropertiesWithoutUndo();
 
                 GameObject presenterObject = SceneBuilder.CreateObject(scene, "World Map Presenter");
@@ -174,6 +200,8 @@ namespace ZombieGame.Editor.Scenes
                 serialized.FindProperty("_blurb").objectReferenceValue = blurb;
                 serialized.FindProperty("_cost").objectReferenceValue = cost;
                 serialized.FindProperty("_fuel").objectReferenceValue = fuel;
+                serialized.FindProperty("_companion").objectReferenceValue = companion;
+                serialized.FindProperty("_takeAlong").objectReferenceValue = takeAlong;
                 serialized.FindProperty("_go").objectReferenceValue = go;
                 serialized.FindProperty("_enter").objectReferenceValue = enter;
                 serialized.FindProperty("_back").objectReferenceValue = back;
@@ -183,6 +211,14 @@ namespace ZombieGame.Editor.Scenes
                 serialized.FindProperty("_dim").colorValue = Dim;
                 serialized.FindProperty("_chosen").colorValue = Chosen;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
+
+                // The hand on the map. On the window rather than on the picture, because the
+                // picture is what moves and a handle that moves with what it moves is a handle
+                // that slides out from under the cursor.
+                MapPanZoom hand = window.gameObject.AddComponent<MapPanZoom>();
+                var serializedHand = new SerializedObject(hand);
+                serializedHand.FindProperty("_map").objectReferenceValue = presenter;
+                serializedHand.ApplyModifiedPropertiesWithoutUndo();
 
                 // What the scene looks like before anything runs: Europe, with the colony's own
                 // region named in the panel. Laid in by hand so the scene can be worked on by
@@ -242,7 +278,11 @@ namespace ZombieGame.Editor.Scenes
             // the image, and a magnified map leaves no gap but an unmagnified one does.
             Image backing = windowObject.AddComponent<Image>();
             backing.color = Sea;
-            backing.raycastTarget = false;
+
+            // The one thing on the map that takes the pointer. The picture and its washes do
+            // not, so a wheel turned over Spain and a drag begun over the sea both land here,
+            // which is where the map is zoomed and dragged from.
+            backing.raycastTarget = true;
 
             windowObject.AddComponent<RectMask2D>();
             return rect;

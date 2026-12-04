@@ -19,5 +19,5 @@ MonoBehaviour:
   _opensAtRange: 2250
   _tint: {r: 0.82, g: 0.54, b: 0.5, a: 1}
   _marker: {x: 48, y: 4}
-  _frameCentre: {x: 57, y: -46}
-  _frameSize: {x: 70, y: 150}
+  _frameCentre: {x: 89.5, y: 1}
+  _frameSize: {x: 221, y: 274}
