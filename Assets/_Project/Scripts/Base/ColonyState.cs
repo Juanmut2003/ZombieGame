@@ -28,6 +28,16 @@ namespace ZombieGame.Base
         /// <summary>The day the squad last drove out, or zero.</summary>
         public int lastRaidDay;
 
+        /// <summary>
+        /// How much of the MC's health is missing. Zero is unhurt.
+        /// </summary>
+        /// <remarks>
+        /// Written as what is missing and not as what is left, so that a save from before wounds
+        /// existed reads back as a whole MC rather than as a dead one. That is the migration:
+        /// the field defaults to zero and zero already means the right thing.
+        /// </remarks>
+        public float hurt;
+
         /// <summary>What is standing on the plot, in the order it was built.</summary>
         public List<BuildingState> buildings = new();
 

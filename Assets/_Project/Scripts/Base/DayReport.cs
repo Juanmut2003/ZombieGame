@@ -17,7 +17,9 @@ namespace ZombieGame.Base
             int wentHungry,
             int wentThirsty,
             int darkened,
-            PowerReport power)
+            PowerReport power,
+            float mended = 0f,
+            bool treated = false)
         {
             Worked = worked;
             Idle = idle;
@@ -27,6 +29,8 @@ namespace ZombieGame.Base
             WentThirsty = wentThirsty;
             Darkened = darkened;
             Power = power;
+            Mended = mended;
+            Treated = treated;
         }
 
         /// <summary>How many people did a day's work.</summary>
@@ -52,6 +56,12 @@ namespace ZombieGame.Base
 
         /// <summary>What the grid came to.</summary>
         public PowerReport Power { get; }
+
+        /// <summary>How much of the MC's wound the day mended.</summary>
+        public float Mended { get; }
+
+        /// <summary>True when medicine was spent on them rather than leaving them to rest.</summary>
+        public bool Treated { get; }
 
         /// <summary>True when the colony fed and watered itself.</summary>
         public bool Fed => WentHungry == 0 && WentThirsty == 0;

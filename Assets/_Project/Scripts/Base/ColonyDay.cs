@@ -24,12 +24,20 @@ namespace ZombieGame.Base
         /// <param name="stores">What the day is paid into and out of.</param>
         /// <param name="foodPerPerson">What one person eats in a day.</param>
         /// <param name="waterPerPerson">What one person drinks in a day.</param>
+        /// <param name="wound">The MC's wound, which a day at the base mends. Null when there is none.</param>
+        /// <param name="rest">Health a day of rest mends on its own.</param>
+        /// <param name="treated">Health a day of treatment mends instead.</param>
+        /// <param name="medicinePerTreatment">Medicine one day of treatment costs.</param>
         public static DayReport Resolve(
             Colony colony,
             BuildSite site,
             Stockpile stores,
             int foodPerPerson,
-            int waterPerPerson = 0)
+            int waterPerPerson = 0,
+            Wound? wound = null,
+            float rest = 0f,
+            float treated = 0f,
+            int medicinePerTreatment = 0)
         {
             var running = new HashSet<int>();
             PowerReport power = PowerGrid.Resolve(site, running);
@@ -135,7 +143,30 @@ namespace ZombieGame.Base
                 }
             }
 
-            return new DayReport(worked, idle, foodGrown, eaten, hungry, thirsty, darkened, power);
+            // Last, and after the meals, because treating somebody is the end of their day and
+            // because a colony short of food should not have spent its medicine first.
+            // Resting mends a little whatever happens; medicine mends properly and is the only
+            // way back to full in a reasonable number of days (PROJECT.md §4.3). Spent only
+            // when there is something to spend it on — a whole colony does not use up bandages.
+            float mended = 0f;
+            bool wasTreated = false;
+            if (wound is not null && wound.IsHurt)
+            {
+                if (treated > 0f && medicinePerTreatment > 0
+                    && stores.TrySpend(ResourceKind.Medicine, medicinePerTreatment))
+                {
+                    wasTreated = true;
+                    mended = wound.Mend(treated);
+                }
+                else
+                {
+                    mended = wound.Mend(rest);
+                }
+            }
+
+            return new DayReport(
+                worked, idle, foodGrown, eaten, hungry, thirsty, darkened, power,
+                mended, wasTreated);
         }
     }
 }

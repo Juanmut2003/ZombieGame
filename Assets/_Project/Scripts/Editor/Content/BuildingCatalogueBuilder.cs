@@ -51,6 +51,18 @@ namespace ZombieGame.Editor.Content
 
             /// <summary>Whether a post here is a firing position. Structural, not balance.</summary>
             public bool Guard;
+
+            /// <summary>
+            /// Where a worker here is drawn, from the building's middle. Zero for a room.
+            /// </summary>
+            /// <remarks>
+            /// PROJECT.md 4.2.4. Measured off the drawing: the watchtower sheet is 128 pixels
+            /// square at 64 to the unit, so the platform deck sits a tenth of a unit above the
+            /// middle and a little right of it, where the ladder is not. A figure is a unit
+            /// tall and drawn from its own middle, so half a unit is added to stand their feet
+            /// on the deck rather than their waist.
+            /// </remarks>
+            public Vector2 Perch;
         }
 
         private static ResourceAmount Salvage(int amount) => new(ResourceKind.Materials, amount);
@@ -137,20 +149,33 @@ namespace ZombieGame.Editor.Content
                 new[] { Salvage(70), Fuel(10) },
                 new[]
                 {
-                    new Rung { Width = 3, Height = 5, Posts = 1, PowerDraw = 4 },
+                    // Salvage per worker per day. PROJECT.md §4.2 lists building materials among
+                    // the workshop's recipes, and until there is a production queue to put them
+                    // in, this is what a workshop crew does all day: break wreckage down into
+                    // something the site can be built out of. It is the colony's only way of
+                    // making materials rather than finding them, which is why everything else
+                    // was a trip to a zone and back.
+                    new Rung
+                    {
+                        Width = 3, Height = 5, Posts = 1, PowerDraw = 4,
+                        Yield = new[] { Salvage(8) },
+                    },
                     new Rung
                     {
                         Width = 4, Height = 5, Posts = 2, PowerDraw = 6,
+                        Yield = new[] { Salvage(10) },
                         Upgrade = new[] { Salvage(95), Fuel(10) },
                     },
                     new Rung
                     {
                         Width = 4, Height = 6, Posts = 3, PowerDraw = 9,
+                        Yield = new[] { Salvage(12) },
                         Upgrade = new[] { Salvage(140), Fuel(15) },
                     },
                     new Rung
                     {
                         Width = 5, Height = 6, Posts = 4, PowerDraw = 12,
+                        Yield = new[] { Salvage(15) },
                         Upgrade = new[] { Salvage(200), Fuel(25) },
                     },
                 });
@@ -275,7 +300,11 @@ namespace ZombieGame.Editor.Content
                 new[] { Salvage(45) },
                 new[]
                 {
-                    new Rung { Width = 2, Height = 2, Posts = 1, HitPoints = 150, Guard = true },
+                    new Rung
+                    {
+                        Width = 2, Height = 2, Posts = 1, HitPoints = 150, Guard = true,
+                        Perch = new Vector2(0.14f, 0.6f),
+                    },
                 },
                 BuildingShape.Room,
                 onALot: false);
@@ -353,6 +382,7 @@ namespace ZombieGame.Editor.Content
                 // Whether a post here is a firing position is what the building is for, not a
                 // number anybody balances.
                 rung.FindPropertyRelative("_guardPost").boolValue = seedLevels[i].Guard;
+                rung.FindPropertyRelative("_perch").vector2Value = seedLevels[i].Perch;
 
                 if (!created && i < had)
                 {

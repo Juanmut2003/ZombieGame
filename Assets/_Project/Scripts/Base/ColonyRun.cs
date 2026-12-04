@@ -76,6 +76,16 @@ namespace ZombieGame.Base
         /// <summary>The run's stores. The same object from the menu to the end.</summary>
         public Stockpile Stores => _ledger.Stores;
 
+        /// <summary>
+        /// How badly the MC is hurt. The same wound from one run to the next.
+        /// </summary>
+        /// <remarks>
+        /// Here rather than on the character, because the character is a scene object that is
+        /// built fresh in every zone and thrown away with it. This is the thing the player is
+        /// actually spending when they open one more container.
+        /// </remarks>
+        public Wound Wound { get; } = new();
+
         /// <summary>How many days the colony has lived through.</summary>
         public int DaysLived { get; private set; }
 
@@ -247,6 +257,7 @@ namespace ZombieGame.Base
                 daysLived = DaysLived,
                 hauled = Hauled,
                 lastRaidDay = LastRaidDay,
+                hurt = Wound.Missing,
             };
 
             foreach (BuildingRecord building in _buildings)
@@ -332,6 +343,7 @@ namespace ZombieGame.Base
             DaysLived = saved.daysLived;
             Hauled = saved.hauled;
             LastRaidDay = saved.lastRaidDay;
+            Wound.SetMissing(saved.hurt);
 
             // Said out loud: everything downstream of a load asks this one question to decide
             // whether to build a starting colony or put an old one back.

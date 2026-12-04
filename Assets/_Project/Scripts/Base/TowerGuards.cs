@@ -211,8 +211,18 @@ namespace ZombieGame.Base
                 return false;
             }
 
-            where = body.transform.position;
-            return (where - body.Post).sqrMagnitude <= _postReach * _postReach;
+            // Whether they are there is asked of the body, which is what walked; where the
+            // round leaves from is asked of the drawing, which is what the player sees. On a
+            // tower those are a platform apart, and a round leaving the grass at its foot
+            // would be the clearest sign the two had stopped agreeing (PROJECT.md 4.2.4).
+            Vector2 standingOn = body.transform.position;
+            if ((standingOn - body.Post).sqrMagnitude > _postReach * _postReach)
+            {
+                return false;
+            }
+
+            where = body.Seen;
+            return true;
         }
 
         /// <summary>One round, and the noise that comes with it.</summary>

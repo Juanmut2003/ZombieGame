@@ -43,6 +43,14 @@ namespace ZombieGame.Base
         [SerializeField]
         private bool _guardPost;
 
+        [Tooltip(
+            "Where a worker is DRAWN, from the building's middle, in world units. Zero puts "
+            + "them where they stand, which is right for every building drawn as a room. A "
+            + "tower is drawn from the side, so its worker belongs on the platform. "
+            + "PROJECT.md 4.2.4.")]
+        [SerializeField]
+        private Vector2 _perch;
+
         [Tooltip("How many cells of ground it stands on, across.")]
         [SerializeField]
         [Min(1)]
@@ -118,6 +126,19 @@ namespace ZombieGame.Base
         /// Whether somebody posted here stands watch and shoots at the wave. PROJECT.md 4.2.4.
         /// </summary>
         public bool IsGuardPost => _guardPost;
+
+        /// <summary>
+        /// Where a worker here is drawn, from the building's middle, in world units.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.4. A drawing and not a place: the figure still walks to, and stands
+        /// on, the ground its route ended at. Only what the player sees is lifted, which is why
+        /// nothing in the game has to be taught to climb a ladder.
+        /// </remarks>
+        public Vector2 Perch => _perch;
+
+        /// <summary>Whether a worker here is drawn somewhere other than where they stand.</summary>
+        public bool HasAPerch => _perch != Vector2.zero;
 
         /// <summary>
         /// How much chewing it takes before the wave is through it. Zero means it is not a

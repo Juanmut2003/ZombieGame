@@ -169,5 +169,50 @@ namespace ZombieGame.Tests.EditMode
                 BuildingView.Worn(Standing(fence, damage: 60), hurtBelow: 0.6f),
                 Is.Null);
         }
+        /// <summary>
+        /// PROJECT.md 4.2.4. Without a perch the shipped tower draws its guard standing on the
+        /// grass at its foot, which reads as somebody loitering beside a tower rather than
+        /// manning it — the whole reason the field exists.
+        /// </summary>
+        [Test]
+        public void TheShippedTowerPutsItsGuardOnThePlatform()
+        {
+            var tower = UnityEditor.AssetDatabase.LoadAssetAtPath<BuildingDefinition>(
+                "Assets/_Project/Data/Buildings/Watchtower.asset");
+
+            Assert.That(tower, Is.Not.Null, "the watchtower is not in the catalogue");
+
+            BuildingLevel? rung = tower!.Level(1);
+            Assert.That(rung, Is.Not.Null);
+            Assert.That(rung!.IsGuardPost, Is.True, "the tower stopped being a guard post");
+            Assert.That(rung.HasAPerch, Is.True, "the tower has no platform to stand on");
+
+            // The sheet is two units square around its middle, so a perch outside that would
+            // put the guard beside the tower rather than on it.
+            Assert.That(rung.Perch.y, Is.GreaterThan(0f), "the platform is below the middle");
+            Assert.That(rung.Perch.y, Is.LessThan(1f), "the guard is drawn above the tower");
+            Assert.That(
+                Mathf.Abs(rung.Perch.x), Is.LessThan(1f), "the guard is drawn beside the tower");
+        }
+
+        /// <summary>
+        /// Every room keeps the behaviour it had: no perch, so nothing is lifted anywhere.
+        /// </summary>
+        [Test]
+        public void ARoomHasNoPerch()
+        {
+            foreach (string name in new[] { "Barracks", "Farm", "Well", "Generator" })
+            {
+                var what = UnityEditor.AssetDatabase.LoadAssetAtPath<BuildingDefinition>(
+                    $"Assets/_Project/Data/Buildings/{name}.asset");
+
+                Assert.That(what, Is.Not.Null, $"{name} is not in the catalogue");
+
+                BuildingLevel? rung = what!.Level(1);
+                Assert.That(rung, Is.Not.Null);
+                Assert.That(
+                    rung!.HasAPerch, Is.False, $"{name} lifts its workers off its own floor");
+            }
+        }
     }
 }

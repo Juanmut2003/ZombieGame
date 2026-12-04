@@ -77,7 +77,11 @@ namespace ZombieGame.Base
                 _marks[i] = Draw(site, site.Lots[i]);
             }
 
-            Switch(false);
+            // Not through Switch: it returns early when the state already matches, and
+            // IsShowing starts false — so the first hide never reached the renderers and
+            // every base opened with white outlines across the yard. The marks are created
+            // switched off in Draw instead; this only states that nothing is showing.
+            IsShowing = false;
         }
 
         private void Update()
@@ -160,6 +164,11 @@ namespace ZombieGame.Base
                     Plus(root.transform),
                 },
             };
+
+            // Off and already green, so the first frame of build mode shows the colour the
+            // player expects rather than a white flash.
+            mark.Paint(_free);
+            root.SetActive(false);
 
             return mark;
         }

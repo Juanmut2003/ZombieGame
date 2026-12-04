@@ -88,11 +88,14 @@ namespace ZombieGame.Editor.Scenes
             barRect.anchoredPosition = Vector2.zero;
             barRect.sizeDelta = Vector2.zero;
 
-            int count = placer.Catalogue.Length;
+            // Only what may go anywhere. The lot buildings are the side panel's, which
+            // LotShelfParts builds. PROJECT.md 4.2.5.
+            placer.SortTheShelves();
+            int count = placer.Anywhere.Length;
             var slots = new BuildSlotView[count];
             for (int i = 0; i < count; i++)
             {
-                slots[i] = CreateSlot(barObject.transform, i, count, placer.Catalogue[i]);
+                slots[i] = CreateSlot(barObject.transform, i, count, placer.Anywhere[i]);
             }
 
             var presenterObject = new GameObject("Build Bar Presenter", typeof(RectTransform));

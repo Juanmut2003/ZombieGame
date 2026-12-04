@@ -31,7 +31,9 @@ MonoBehaviour:
     _height: 5
     _beds: 0
     _workPosts: 1
-    _yieldPerWorker: []
+    _yieldPerWorker:
+    - _kind: 0
+      _amount: 8
     _upgradeCost: []
     _powerDraw: 4
     _powerSupply: 0
@@ -46,7 +48,9 @@ MonoBehaviour:
     _height: 5
     _beds: 0
     _workPosts: 2
-    _yieldPerWorker: []
+    _yieldPerWorker:
+    - _kind: 0
+      _amount: 10
     _upgradeCost:
     - _kind: 0
       _amount: 95
@@ -65,7 +69,9 @@ MonoBehaviour:
     _height: 6
     _beds: 0
     _workPosts: 3
-    _yieldPerWorker: []
+    _yieldPerWorker:
+    - _kind: 0
+      _amount: 12
     _upgradeCost:
     - _kind: 0
       _amount: 140
@@ -84,7 +90,9 @@ MonoBehaviour:
     _height: 6
     _beds: 0
     _workPosts: 4
-    _yieldPerWorker: []
+    _yieldPerWorker:
+    - _kind: 0
+      _amount: 15
     _upgradeCost:
     - _kind: 0
       _amount: 200

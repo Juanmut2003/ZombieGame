@@ -158,11 +158,23 @@ namespace ZombieGame.Editor.Scenes
         /// What the HUD's text is written in.
         /// </summary>
         /// <remarks>
-        /// Dark blue. A label's glyphs are drawn white and multiplied by one vertex colour, so
-        /// this is the whole appearance of the text. Kept light enough to hold its own against the grass
-        /// it is read over — a true navy disappears into the darker tiles.
+        /// Near-black. PROJECT.md 4.2.5: everything read over the ground is black, because the
+        /// plot is grass, paving and pale stone, and a colour that holds up over the grass
+        /// disappears into the darker tiles. A label's glyphs are drawn white and multiplied by
+        /// one vertex colour, so this is the whole appearance of the text.
+        /// Not a flat zero: a hair of blue keeps it from reading as a hole in the picture, which
+        /// pure black over pixel art does.
         /// </remarks>
-        private static readonly Color HudInk = new(0.15f, 0.23f, 0.56f, 1f);
+        private static readonly Color HudInk = new(0.06f, 0.06f, 0.08f, 1f);
+
+        /// <summary>
+        /// What text sitting on one of the HUD's own dark plates is written in.
+        /// </summary>
+        /// <remarks>
+        /// The rule is the surface, not the kind of text: a button's label is read over its
+        /// plate, and black on a plate this dark is not read at all.
+        /// </remarks>
+        private static readonly Color PlateInk = new(0.78f, 0.79f, 0.75f, 1f);
 
         /// <summary>
         /// The size the HUD's body text is set at.
@@ -270,6 +282,9 @@ namespace ZombieGame.Editor.Scenes
 
                 ZoneSceneParts.CreateStandaloneBootstrap(scene);
 
+                // Gathered afresh: the builder runs more than once in an editor session.
+                ColonyParts.Clear();
+
                 PaintGround(scene);
                 (BuildPlacer placer, BuildSiteView site, Transform built) =
                     CreatePlacement(scene, camera);
@@ -278,6 +293,7 @@ namespace ZombieGame.Editor.Scenes
                 (ColonyRuntime colony, ColonyPresenter presenter,
                         MonoBehaviour[] dayHands, RaidLauncher launcher) =
                     CreateColony(scene, camera, canvas, dayHud, placer, site, built);
+                CreateBuildModeFocus(scene, placer);
                 (Transform? mc, MonoBehaviour[] weapons) = CreateWalker(scene);
                 WatchTheWalker(camera, mc);
                 SurvivorBody[] folk = CreateSurvivors(scene, colony, site, built);
@@ -288,6 +304,39 @@ namespace ZombieGame.Editor.Scenes
             });
 
             Debug.Log($"[Scenes] built {ProjectScenes.Base}");
+        }
+
+        /// <summary>
+        /// Builds the switch that clears the colony's readouts off the screen while the hammer
+        /// is down.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.5. Called once everything that fills <see cref="ColonyParts"/> has
+        /// been built; a warning rather than silence when the list is empty, because an empty
+        /// list is a build mode that looks exactly like no build mode at all.
+        /// </remarks>
+        private static void CreateBuildModeFocus(Scene scene, BuildPlacer placer)
+        {
+            if (ColonyParts.Count == 0)
+            {
+                Debug.LogWarning("[Base] nothing to clear in build mode; the HUD will not change.");
+                return;
+            }
+
+            GameObject focusObject = SceneBuilder.CreateObject(scene, "Build Mode Focus");
+            BuildModeFocus focus = focusObject.AddComponent<BuildModeFocus>();
+
+            var serialized = new SerializedObject(focus);
+            serialized.FindProperty("_placer").objectReferenceValue = placer;
+
+            SerializedProperty parts = serialized.FindProperty("_colonyParts");
+            parts.arraySize = ColonyParts.Count;
+            for (int i = 0; i < ColonyParts.Count; i++)
+            {
+                parts.GetArrayElementAtIndex(i).objectReferenceValue = ColonyParts[i];
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>
@@ -645,13 +694,15 @@ namespace ZombieGame.Editor.Scenes
             // scene as well, so the HUD can be laid out by looking at it rather than by
             // entering play mode and squinting at four lines that were blank a second ago.
             string[] opening = balance == null
-                ? new[] { "SALVAGE", "FOOD", "WATER", "FUEL" }
+                ? new[] { "SALVAGE", "FOOD", "WATER", "FUEL", "MEDICINE", "ROUNDS" }
                 : new[]
                 {
                     $"SALVAGE  {balance.StartingMaterials}",
                     $"FOOD  {balance.StartingFood}",
                     $"WATER  {balance.StartingWater}",
                     $"FUEL  {balance.StartingFuel}",
+                    $"MEDICINE  {balance.StartingMedicine}",
+                    $"ROUNDS  {balance.StartingRounds}",
                 };
 
             Canvas canvas = UiSceneParts.CreateCanvas(scene, camera);
@@ -660,7 +711,9 @@ namespace ZombieGame.Editor.Scenes
             // Everything the colony reads by day hangs off this, and nothing else does.
             RectTransform dayHud = CreateDayLayer(canvas.transform);
 
-            var lines = new Text[4];
+            // One per store, in the order of the stores. The readout showed four of them for a
+            // long time, which is how medicine came to be written into the fuel line.
+            var lines = new Text[Stockpile.Kinds];
             for (int i = 0; i < lines.Length; i++)
             {
                 lines[i] = UiSceneParts.CreateLabel(
@@ -675,6 +728,8 @@ namespace ZombieGame.Editor.Scenes
                     fontSize: BodyText,
                     colour: HudInk,
                     alignment: TextAnchor.MiddleLeft);
+
+                ColonyParts.Add(lines[i].gameObject);
             }
 
             GameObject storesPresenterObject =
@@ -683,20 +738,30 @@ namespace ZombieGame.Editor.Scenes
                 storesPresenterObject.AddComponent<StockpilePresenter>();
 
             var serializedPresenter = new SerializedObject(storesPresenter);
-            serializedPresenter.FindProperty("_materials").objectReferenceValue = lines[0];
-            serializedPresenter.FindProperty("_food").objectReferenceValue = lines[1];
-            serializedPresenter.FindProperty("_water").objectReferenceValue = lines[2];
-            serializedPresenter.FindProperty("_fuel").objectReferenceValue = lines[3];
+            SerializedProperty storeLines = serializedPresenter.FindProperty("_lines");
+            storeLines.arraySize = lines.Length;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                storeLines.GetArrayElementAtIndex(i).objectReferenceValue = lines[i];
+            }
+
             serializedPresenter.ApplyModifiedPropertiesWithoutUndo();
 
             // The hammer and the shelf it opens. Built into the day layer, so the night takes
             // it away with the rest of the colony's furniture.
             BuildBarParts.Create(dayHud, placer);
 
+            // The other half of the shelf: what needs a lot, reached by pressing the plus on
+            // one. Also in the day layer, so the night takes it away with the bar.
+            LotShelfParts.Create(dayHud, placer);
+
             Text hint = UiSceneParts.CreateLabel(
                 dayHud,
                 "Build Hint",
-                "WASD  WALK    HAMMER OR B  BUILD    CLICK A BUILDING  ITS MENU",
+                // Blank in the saved scene as well, or the yard shows a line of keys for
+                // the frame before the presenter gets its first Update. The box is still as
+                // wide as the longest line the presenter can write into it.
+                string.Empty,
                 // The lowest of the three bottom rows, under the build shelf. Sixty-two
                 // characters wide at twelve pixels, so it still gets a row to itself. Twenty-two
                 // pixels of clearance under it: the frame ends at 270 and the row is 20 tall.
@@ -723,6 +788,18 @@ namespace ZombieGame.Editor.Scenes
         /// building actions that do not exist until then.
         /// </summary>
         private static BuildHintPresenter? _hintPresenter;
+
+        /// <summary>
+        /// The colony's own readouts, collected as they are built so that build mode can take
+        /// them off the screen (PROJECT.md 4.2.5).
+        /// </summary>
+        /// <remarks>
+        /// Gathered here rather than looked up by name afterwards: the builder is the one thing
+        /// that knows which of the day HUD's children are the colony's and which are the
+        /// hammer's, and a list built from the objects themselves cannot go stale when one of
+        /// them is renamed.
+        /// </remarks>
+        private static readonly List<GameObject> ColonyParts = new();
 
         /// <summary>
         /// The people, the day, and the two ways of telling them what to do.
@@ -803,7 +880,8 @@ namespace ZombieGame.Editor.Scenes
             Text day = UiSceneParts.CreateLabel(
                 dayHud,
                 "Colony Day",
-                "TAB  PICK      CLICK A BUILDING  PUT TO WORK      U  STOP",
+                // Blank until there is a day to report, for the same reason as the hint.
+                string.Empty,
                 // Written from the left edge rather than out from the middle. A day with all
                 // three of its troubles to report runs to about seventy characters — the longest
                 // line the HUD can produce — so it gets its own row above the hint, clear of the
@@ -822,7 +900,7 @@ namespace ZombieGame.Editor.Scenes
                 anchoredPosition: new Vector2(464f, -184f),
                 size: new Vector2(180f, 40f),
                 background: new Color(0.17f, 0.19f, 0.19f, 1f),
-                labelColour: HudInk,
+                labelColour: PlateInk,
                 pivot: new Vector2(1f, 0.5f));
 
             GameObject presenterObject = SceneBuilder.CreateObject(scene, "Colony Presenter");
@@ -836,6 +914,11 @@ namespace ZombieGame.Editor.Scenes
             serializedPresenter.FindProperty("_day").objectReferenceValue = day;
             serializedPresenter.FindProperty("_endDay").objectReferenceValue = endDay;
             serializedPresenter.ApplyModifiedPropertiesWithoutUndo();
+
+            // All three are about running the colony, so all three go while the hammer is down.
+            ColonyParts.Add(roster.gameObject);
+            ColonyParts.Add(day.gameObject);
+            ColonyParts.Add(endDay.gameObject);
 
             CreateBuildingWheel(scene, camera, canvas, dayHud, site, actions);
             RaidLauncher launcher = CreateOrders(scene, dayHud, colony, site, balance);
@@ -957,7 +1040,10 @@ namespace ZombieGame.Editor.Scenes
                 anchoredPosition: new Vector2(0f, 236f),
                 size: new Vector2(620f, 24f),
                 fontSize: 16,
-                colour: HudInk);
+                // Light, not the day HUD's black: by night the plot is lit by what the colony
+                // has burning, and black on a dark field is not read at all. PROJECT.md 4.2.5
+                // puts the rule on the surface rather than on the kind of text.
+                colour: PlateInk);
 
             nightHud.gameObject.SetActive(false);
 
@@ -1105,6 +1191,8 @@ namespace ZombieGame.Editor.Scenes
         {
             CharacterRosterBuilder.EnsureAll();
 
+            var balance = AssetDatabase.LoadAssetAtPath<BalanceConfig>(BalanceConfigPath);
+
             // The soldier for the first one in the saved scene, because the MC is built as the
             // drifter: opening the colony from the editor should show a pair, not one person
             // beside a copy of themselves. In a run, both are dressed again from the menu.
@@ -1157,6 +1245,14 @@ namespace ZombieGame.Editor.Scenes
                 }
 
                 // The thread between one name on the colony's roster and this figure.
+                // What puts them on a watchtower's platform once they get there. On every
+                // survivor, because any of them may be sent to a tower (PROJECT.md 4.2.4).
+                CharacterPerch perch = colonist.gameObject.AddComponent<CharacterPerch>();
+                var serializedPerch = new SerializedObject(perch);
+                serializedPerch.FindProperty("_drawing").objectReferenceValue =
+                    colonist.Find(ZoneSceneParts.ActorSpriteName);
+                serializedPerch.ApplyModifiedPropertiesWithoutUndo();
+
                 SurvivorBody body = colonist.gameObject.AddComponent<SurvivorBody>();
                 var serializedBody = new SerializedObject(body);
                 serializedBody.FindProperty("_colony").objectReferenceValue = colony;
@@ -1164,6 +1260,8 @@ namespace ZombieGame.Editor.Scenes
                 serializedBody.FindProperty("_built").objectReferenceValue = built;
                 serializedBody.FindProperty("_stroll").objectReferenceValue =
                     colonist.GetComponent<CharacterStroll>();
+                serializedBody.FindProperty("_perch").objectReferenceValue = perch;
+                serializedBody.FindProperty("_balance").objectReferenceValue = balance;
                 serializedBody.FindProperty("_survivorId").intValue = i + 1;
                 serializedBody.ApplyModifiedPropertiesWithoutUndo();
 
@@ -1199,6 +1297,12 @@ namespace ZombieGame.Editor.Scenes
 
             GameObject returnObject = SceneBuilder.CreateObject(scene, "Raid Return");
             RaidReturn came = returnObject.AddComponent<RaidReturn>();
+
+            // Needed to strike a companion who did not come home off the roster (PROJECT.md §9).
+            // Without it the person is lost from the squad and still standing on the plot.
+            var serializedReturn = new SerializedObject(came);
+            serializedReturn.FindProperty("_colony").objectReferenceValue = colony;
+            serializedReturn.ApplyModifiedPropertiesWithoutUndo();
 
             TaskCardView card = TaskCardParts.CreateCard(
                 parent,
@@ -1244,7 +1348,7 @@ namespace ZombieGame.Editor.Scenes
                 anchoredPosition: new Vector2(268f, -184f),
                 size: new Vector2(160f, 40f),
                 background: new Color(0.21f, 0.17f, 0.15f, 1f),
-                labelColour: HudInk,
+                labelColour: PlateInk,
                 widestLabel: "BACK TOMORROW",
                 pivot: new Vector2(1f, 0.5f));
 
@@ -1263,6 +1367,12 @@ namespace ZombieGame.Editor.Scenes
             serialized.FindProperty("_raidLabel").objectReferenceValue =
                 raid.GetComponentInChildren<Text>();
             serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            // The card, what the squad brought back and the button that sends them: the
+            // colony's business, not the builder's.
+            ColonyParts.Add(card.gameObject);
+            ColonyParts.Add(haul.gameObject);
+            ColonyParts.Add(raid.gameObject);
 
             return launcher;
         }

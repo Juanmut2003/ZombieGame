@@ -225,9 +225,12 @@ namespace ZombieGame.UI
             {
                 // Kept short enough to read at a glance, and kept on a folded card: the whole
                 // point of folding it is that the count is the part worth knowing mid-wave.
+                // The mark is there even with nothing on the list, because it is the only thing
+                // on the card that says the heading can be clicked at all.
+                string mark = Folded ? "+" : "-";
                 _count.text = _shown.Count == 0
-                    ? string.Empty
-                    : $"{TaskLines.Done(_shown)}/{_shown.Count}  {(Folded ? "+" : "-")}";
+                    ? mark
+                    : $"{TaskLines.Done(_shown)}/{_shown.Count}  {mark}";
             }
 
             Fit(Folded ? 0 : _shown.Count);

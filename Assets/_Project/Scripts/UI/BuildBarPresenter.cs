@@ -95,12 +95,14 @@ namespace ZombieGame.UI
         /// </remarks>
         public void Pick(int index)
         {
-            if (_placer == null || (uint)index >= (uint)_placer.Catalogue.Length)
+            // The bar holds only what may go anywhere. PROJECT.md 4.2.5: a building that
+            // needs a lot is reached from the lot, never from here.
+            if (_placer == null || (uint)index >= (uint)_placer.Anywhere.Length)
             {
                 return;
             }
 
-            BuildingDefinition? what = _placer.Catalogue[index];
+            BuildingDefinition? what = _placer.Anywhere[index];
             _placer.Hold(ReferenceEquals(what, _placer.Holding) ? null : what);
         }
 
@@ -171,7 +173,7 @@ namespace ZombieGame.UI
         /// </remarks>
         private void Draw()
         {
-            BuildingDefinition[] catalogue = _placer!.Catalogue;
+            BuildingDefinition[] catalogue = _placer!.Anywhere;
             for (int i = 0; i < _slots.Length; i++)
             {
                 BuildingDefinition? what = i < catalogue.Length ? catalogue[i] : null;

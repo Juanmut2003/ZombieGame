@@ -70,11 +70,13 @@ namespace ZombieGame.Tests.EditMode
             run.Stores.Set(ResourceKind.Food, 7);
             run.Stores.Set(ResourceKind.Water, 3);
             run.Stores.Set(ResourceKind.Fuel, 11);
+            run.Stores.Set(ResourceKind.Medicine, 6);
 
             run.DayPassed();
             run.DayPassed();
             run.TrySpendTheDaysRaid();
             run.Bank(5);
+            run.Wound.Record(healthLeft: 70f, fullHealth: 120f);
 
             return run;
         }
@@ -96,6 +98,11 @@ namespace ZombieGame.Tests.EditMode
             Assert.That(read.DaysLived, Is.EqualTo(written.DaysLived));
             Assert.That(read.Hauled, Is.EqualTo(written.Hauled));
             Assert.That(read.LastRaidDay, Is.EqualTo(written.LastRaidDay));
+
+            // A wound outlives the run, so it has to outlive the file too. A save that forgot
+            // it would be a free recovery for anybody who quit and came back.
+            Assert.That(read.Wound.Missing, Is.EqualTo(written.Wound.Missing));
+            Assert.That(read.Wound.IsHurt, Is.True);
 
             // The trip is part of the day and has to come back spent. Otherwise closing the
             // game and opening it again is a second raid, every day, for free.

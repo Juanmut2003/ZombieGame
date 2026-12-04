@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using ZombieGame.Characters;
+using ZombieGame.Core.Config;
 
 namespace ZombieGame.Base
 {
@@ -36,6 +37,16 @@ namespace ZombieGame.Base
         [SerializeField]
         private CharacterStroll? _stroll;
 
+        [Tooltip(
+            "What lifts their drawing onto a platform. Only buildings with a perch use it, "
+            + "which today is the watchtower. PROJECT.md 4.2.4.")]
+        [SerializeField]
+        private CharacterPerch? _perch;
+
+        [Tooltip("Where how far they may drift off a post before walking back comes from.")]
+        [SerializeField]
+        private BalanceConfig? _balance;
+
         [Tooltip("Which of the colony's people this figure is. Counts from one.")]
         [SerializeField]
         [Min(1)]
@@ -46,6 +57,7 @@ namespace ZombieGame.Base
         private BuildingView? _workplace;
         private BuildingFootprint _asBuilt;
         private int _sentTo;
+        private Vector2 _lift;
 
         /// <summary>Which of the colony's people this figure stands for.</summary>
         public int Answers => _survivorId;
@@ -56,11 +68,27 @@ namespace ZombieGame.Base
         /// <summary>Where they are standing while at work, in world units.</summary>
         public Vector2 Post { get; private set; }
 
+        /// <summary>
+        /// Where they are DRAWN while at work: the platform of a tower, or their post.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.4. Everything that aims at a guard, or fires from one, wants this
+        /// rather than <see cref="Post"/> — a round that left a tower from the ground at its
+        /// foot would be the clearest sign that the picture and the game had stopped agreeing.
+        /// </remarks>
+        public Vector2 Seen =>
+            _perch == null ? Post : Post + _perch.Shown;
+
         private void Awake()
         {
             if (_stroll == null)
             {
                 _stroll = GetComponent<CharacterStroll>();
+            }
+
+            if (_perch == null)
+            {
+                _perch = GetComponent<CharacterPerch>();
             }
         }
 
@@ -82,6 +110,42 @@ namespace ZombieGame.Base
                 _workplace = wanted == 0 ? null : Find(wanted);
                 SendThem();
             }
+
+            // Shoved off their own post and sent back to it. Nothing used to notice: the job
+            // had not changed, so nothing was re-sent, and the MC walking through a guard left
+            // them drifting across the yard still drawn up on a tower they were no longer at.
+            bool atTheirPost = _sentTo != 0 && _stroll.AtWork && AtThePost();
+            if (_sentTo != 0 && _stroll.AtWork && !atTheirPost)
+            {
+                // Handed back the plot first, then sent again: Follow does nothing when it is
+                // given the route it is already on, and after a nudge of half a cell the route
+                // home is often exactly that one. Without this they would stand where they
+                // were pushed, believing themselves still at work.
+                _stroll.Roam();
+                SendThem();
+            }
+
+            // Lifted only while they are actually standing on their post, so the climb reads as
+            // the last step of the walk rather than as a figure floating across the plot
+            // already halfway up a ladder they have not reached.
+            if (_perch != null)
+            {
+                if (_lift != Vector2.zero && atTheirPost)
+                {
+                    _perch.LiftTo(_lift);
+                }
+                else
+                {
+                    _perch.Drop();
+                }
+            }
+        }
+
+        /// <summary>Whether they are standing close enough to their post to count as on it.</summary>
+        private bool AtThePost()
+        {
+            float drift = _balance == null ? 0.8f : _balance.PostDriftDistance;
+            return ((Vector2)transform.position - Post).sqrMagnitude <= drift * drift;
         }
 
         private int JobOf(int survivorId)
@@ -100,6 +164,7 @@ namespace ZombieGame.Base
             if (_workplace == null || site is null || standing is null)
             {
                 _asBuilt = default;
+                _lift = Vector2.zero;
                 _stroll!.Roam();
                 return;
             }
@@ -110,7 +175,28 @@ namespace ZombieGame.Base
             Vector2 middle = _workplace.transform.position;
             BuildingLevel? rung = standing.Value.Rung;
             int posts = Mathf.Max(1, rung is null ? 1 : rung.WorkPosts);
-            Post = middle + BuildingPosts.At(footprint, PlaceInTheQueue(), posts);
+            // A building with a perch has no inside to walk into: they stand at its foot and
+            // their drawing goes up the ladder. Everything else is a room, and they walk in.
+            bool climbs = rung is { HasAPerch: true };
+            Post = middle + (climbs
+                ? BuildingPosts.AtTheFoot(footprint)
+                : BuildingPosts.At(footprint, PlaceInTheQueue(), posts));
+
+            // A tower built against the edge of the site has its foot off the end of the
+            // ground, where no route can go — and the guard would give up and potter about the
+            // plot instead of manning it. Half a cell in from the edge, which is still the
+            // same side of the tower.
+            if (climbs)
+            {
+                Rect ground = site.Ground;
+                Post = new Vector2(
+                    Mathf.Clamp(Post.x, ground.xMin + 0.5f, ground.xMax - 0.5f),
+                    Mathf.Clamp(Post.y, ground.yMin + 0.5f, ground.yMax - 0.5f));
+            }
+
+            // How far their drawing rises once they are there. From the building's middle, so
+            // two guards on two towers are both on their own platform and not on one of them.
+            _lift = climbs ? middle + rung!.Perch - Post : Vector2.zero;
 
             // Round the walls rather than at them. Every building on the plot is in the way,
             // this one included — its own door is the gap the route goes through.
@@ -126,6 +212,7 @@ namespace ZombieGame.Base
                 // Nowhere to walk: a post walled in by somebody else's barn. Better to potter
                 // about the plot than to stand pushing at a wall all day.
                 Debug.LogWarning($"[Colony] {name} cannot reach their post in {_workplace.name}.");
+                _lift = Vector2.zero;
                 _stroll!.Roam();
                 return;
             }

@@ -205,7 +205,9 @@ namespace ZombieGame.UI
 
             if (_colony.DaysLived == 0)
             {
-                _day.text = "TAB  PICK      CLICK A BUILDING  PUT TO WORK      U  STOP";
+                // Nothing has happened yet, so there is no day to report. PROJECT.md 4.2.5:
+                // the row carries the day, not an explanation of Tab.
+                _day.text = string.Empty;
                 return;
             }
 

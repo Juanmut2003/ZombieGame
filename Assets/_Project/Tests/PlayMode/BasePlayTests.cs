@@ -1,10 +1,12 @@
 #nullable enable
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using ZombieGame.Base;
+using ZombieGame.Characters;
 using ZombieGame.Core;
 using ZombieGame.Core.Rendering;
 using ZombieGame.Economy;
@@ -54,6 +56,69 @@ namespace ZombieGame.Tests.PlayMode
         }
 
         private BuildingDefinition Armory() => OfCategory(BuildingCategory.Armory);
+
+        private BuildingDefinition Named(string displayName)
+        {
+            foreach (BuildingDefinition building in _placer.Catalogue)
+            {
+                if (building != null && building.DisplayName == displayName)
+                {
+                    return building;
+                }
+            }
+
+            Assert.Fail($"the catalogue has no {displayName} in it");
+            return null!;
+        }
+
+        /// <summary>
+        /// Open ground a two-by-two tower fits on, as near the colony as there is room for.
+        /// </summary>
+        /// <remarks>
+        /// Found rather than written down: a spot picked by hand breaks the next time the plot
+        /// is laid out differently, and what is being tested is the walking. Cells, not world
+        /// units — the site's ground reaches well past the plot, and a cell index read off a
+        /// world coordinate puts the tower in the next county.
+        /// </remarks>
+        private Vector2 TowerSpot(Vector2 near)
+        {
+            BuildSite site = _placer.Site!;
+            var footprint = new BuildingFootprint(2, 2);
+
+            var best = Vector2.zero;
+            float closest = float.MaxValue;
+
+            for (int row = 0; row < site.Height - 1; row++)
+            {
+                for (int column = 0; column < site.Width - 1; column++)
+                {
+                    var cell = new Vector2Int(column, row);
+                    if (site.CheckOffTheLots(footprint, cell) != PlacementVerdict.Ok)
+                    {
+                        continue;
+                    }
+
+                    Vector2 middle = site.CentreOf(cell, footprint);
+
+                    // The foot of the tower is where the guard stands, so a spot whose foot
+                    // falls off the end of the ground is no good to anybody.
+                    if (!site.Ground.Contains(middle + BuildingPosts.AtTheFoot(footprint)))
+                    {
+                        continue;
+                    }
+
+                    float away = (middle - near).sqrMagnitude;
+                    if (away < closest)
+                    {
+                        closest = away;
+                        best = middle;
+                    }
+                }
+            }
+
+            Assert.That(closest, Is.LessThan(float.MaxValue), "the plot has nowhere for a tower");
+            return best;
+        }
 
         /// <summary>Something placed freely: a fence, which goes anywhere off the lots.</summary>
         private BuildingDefinition Fence()
@@ -192,14 +257,39 @@ namespace ZombieGame.Tests.PlayMode
             Assert.That(overlay!.Count, Is.EqualTo(6), "a lot has nothing drawn for it");
             Assert.That(overlay.IsShowing, Is.False, "a colony does not start in build mode");
 
+            // The flag alone is what let this through once: the overlay reported itself hidden
+            // while every outline and plus was still switched on, so a colony opened with six
+            // white rectangles across the yard until the player had been into build mode and
+            // back out. What the player sees is the renderers, so that is what is asked.
+            Assert.That(
+                DrawnLots(overlay), Is.Empty,
+                "the lot marks are on screen before anybody picked up a hammer");
+
             _placer.Planning = true;
             yield return null;
             Assert.That(overlay.IsShowing, Is.True);
+            Assert.That(DrawnLots(overlay), Is.Not.Empty, "build mode shows nothing");
+
+            foreach (SpriteRenderer part in DrawnLots(overlay))
+            {
+                // Green, and never the sprite's own white: an unpainted mark is the same bug
+                // wearing a different hat.
+                Assert.That(
+                    part.color.g, Is.GreaterThan(part.color.r),
+                    $"'{part.name}' is not drawn green");
+            }
 
             _placer.Planning = false;
             yield return null;
             Assert.That(overlay.IsShowing, Is.False);
+            Assert.That(DrawnLots(overlay), Is.Empty, "the marks stayed up after build mode");
         }
+
+        /// <summary>Every part of a lot mark that is actually on screen right now.</summary>
+        private static SpriteRenderer[] DrawnLots(BuildLotOverlay overlay) =>
+            overlay.GetComponentsInChildren<SpriteRenderer>(includeInactive: true)
+                .Where(part => part.gameObject.activeInHierarchy && part.enabled)
+                .ToArray();
 
         [UnityTest]
         public IEnumerator NothingWrittenOnTheHudSwallowsAClick()
@@ -414,6 +504,395 @@ namespace ZombieGame.Tests.PlayMode
             Assert.That(site!.Buildings, Is.Empty);
 
             yield return null;
+        }
+
+        /// <summary>
+        /// PROJECT.md 4.2.5. The row under the build bar used to fall back to a line of keybinds
+        /// whenever the player's hands were empty — which is most of a day — so a tutorial sat
+        /// across the bottom of the screen for the whole game. Same for the day line on day one.
+        /// </summary>
+        /// <summary>
+        /// PROJECT.md 4.2.5. The bar holds what may go anywhere and nothing else; what needs a
+        /// lot is the side panel's. A bar that offers a barracks has the player press a slot and
+        /// only then find out the ground was chosen for them.
+        /// </summary>
+        /// <summary>
+        /// PROJECT.md 4.2.4. The whole of what the player asked for: assign somebody to a tower
+        /// and they walk over and stand on top of it. Every piece of this has been in the game
+        /// separately — the walking, the posts, the guard's gun — and nothing checked that they
+        /// add up to a figure on a platform.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SomebodySentToATowerWalksThereAndStandsOnTop()
+        {
+            Assert.That(GameServices.TryGet(out BuildSite? site), Is.True);
+            Assert.That(GameServices.TryGet(out Stockpile? stores), Is.True);
+
+            foreach (ResourceKind kind in System.Enum.GetValues(typeof(ResourceKind)))
+            {
+                stores!.Set(kind, 999);
+            }
+
+            BuildingDefinition tower = Named("Watchtower");
+            Assert.That(
+                tower.Level(1)!.HasAPerch, Is.True, "the tower has no platform to stand on");
+
+            SurvivorBody[] folk = Object.FindObjectsByType<SurvivorBody>(
+                FindObjectsInactive.Include);
+            Assert.That(folk, Is.Not.Empty, "nobody lives here");
+
+            SurvivorBody guard = folk[0];
+
+            // Open ground off the lots near where they already are, read once: searching
+            // again after the tower is up would find the next spot along.
+            Vector2 spot = TowerSpot(guard.transform.position);
+
+            _placer.Hold(tower);
+            Assert.That(
+                _placer.PlaceAt(spot), Is.True, $"no tower went up: {_placer.LastVerdict}");
+            _placer.Hold(null);
+
+            int towerId = 0;
+            foreach (PlacedBuilding standing in site!.Buildings)
+            {
+                if (ReferenceEquals(standing.Definition, tower))
+                {
+                    towerId = standing.Id;
+                }
+            }
+
+            Assert.That(towerId, Is.Not.Zero, "the tower is not standing where it was put");
+
+            ColonyRuntime? colony = Object.FindAnyObjectByType<ColonyRuntime>();
+            Assert.That(colony?.Colony, Is.Not.Null);
+
+            Assert.That(
+                colony!.Colony!.Assign(guard.Answers, towerId),
+                Is.True,
+                "the colony would not put anybody on a tower");
+
+            // Long enough to cross the plot on foot, and then to climb.
+            float waited = 0f;
+            while (waited < 30f
+                   && (guard.Workplace != towerId
+                       || ((Vector2)guard.transform.position - guard.Post).magnitude > 0.6f))
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+
+            Assert.That(
+                guard.Workplace, Is.EqualTo(towerId), "they never took the job");
+            Assert.That(
+                ((Vector2)guard.transform.position - guard.Post).magnitude,
+                Is.LessThan(0.6f),
+                "they never got to the tower");
+
+            // On the ground they walked to, and drawn a good way above it.
+            var perch = guard.GetComponent<CharacterPerch>();
+            Assert.That(perch, Is.Not.Null, "nothing can lift them onto the platform");
+
+            waited = 0f;
+            while (waited < 5f && !perch!.IsUp)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+
+            Assert.That(perch!.IsUp, Is.True, "they stayed on the grass at the foot of the tower");
+            Assert.That(
+                guard.Seen.y - guard.Post.y,
+                Is.GreaterThan(0.25f),
+                "the figure is drawn at the tower's foot rather than on its platform");
+
+            // And they stay up. Arriving on the platform and sliding off it a second later
+            // is what the player actually sees, and what a test that stops at the first frame
+            // of IsUp would never notice.
+            float held = 0f;
+            while (held < 8f)
+            {
+                held += Time.deltaTime;
+                yield return null;
+
+                Assert.That(
+                    perch.IsUp, Is.True, $"they came off the platform after {held:0.0}s");
+                Assert.That(
+                    ((Vector2)guard.transform.position - guard.Post).magnitude,
+                    Is.LessThan(0.6f),
+                    $"they wandered off the post after {held:0.0}s");
+            }
+
+            // Shoved off the post, as the MC walking through them does. They should walk
+            // back and go up again rather than drifting across the yard still drawn on a
+            // tower they are no longer standing at.
+            Vector2 post = guard.Post;
+            guard.transform.position = post + new Vector2(2.5f, -1.5f);
+            yield return null;
+            yield return null;
+
+            Assert.That(perch.Wanted, Is.EqualTo(Vector2.zero), "still up, two cells away");
+
+            float back = 0f;
+            while (back < 20f && !perch.IsUp)
+            {
+                back += Time.deltaTime;
+                yield return null;
+            }
+
+            Assert.That(perch.IsUp, Is.True, "pushed off the post and never went back");
+            Assert.That(
+                ((Vector2)guard.transform.position - guard.Post).magnitude,
+                Is.LessThan(0.6f),
+                "they are drawn on the tower from the wrong side of the yard");
+
+            // And sent home again they come back down.
+            colony.Colony!.Unassign(guard.Answers);
+
+            waited = 0f;
+            while (waited < 5f && perch.Shown != Vector2.zero)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+
+            Assert.That(
+                perch.Shown, Is.EqualTo(Vector2.zero), "they are still floating over the plot");
+        }
+
+        [UnityTest]
+        public IEnumerator TheBarHoldsOnlyWhatGoesAnywhere()
+        {
+            Assert.That(_placer.Anywhere, Is.Not.Empty, "the bar has nothing on it");
+            Assert.That(_placer.OnALot, Is.Not.Empty, "no building needs a lot");
+
+            Assert.That(
+                _placer.Anywhere.Length + _placer.OnALot.Length,
+                Is.EqualTo(_placer.Catalogue.Length),
+                "a building fell between the two shelves");
+
+            foreach (BuildingDefinition what in _placer.Anywhere)
+            {
+                Assert.That(what.NeedsALot, Is.False, $"{what.DisplayName} is on the wrong shelf");
+            }
+
+            foreach (BuildingDefinition what in _placer.OnALot)
+            {
+                Assert.That(what.NeedsALot, Is.True, $"{what.DisplayName} is on the wrong shelf");
+            }
+
+            // And the bar that was built has exactly that many plates, so nothing is a slot the
+            // player can see but not press, or a building with no slot at all.
+            int plates = 0;
+            foreach (BuildSlotView slot in
+                     Object.FindObjectsByType<BuildSlotView>(FindObjectsInactive.Include))
+            {
+                if (slot.name.StartsWith("Build Slot"))
+                {
+                    plates++;
+                }
+            }
+
+            Assert.That(plates, Is.EqualTo(_placer.Anywhere.Length), "the bar is the wrong length");
+
+            yield return null;
+        }
+
+        /// <summary>
+        /// The panel is the only way to reach a lot building, so it has to open from the plus and
+        /// close again on its own.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator TheLotPanelOpensOnALotAndShutsAgain()
+        {
+            LotShelfPresenter? shelf = Object.FindAnyObjectByType<LotShelfPresenter>();
+            Assert.That(shelf, Is.Not.Null, "nothing lists what goes on a lot");
+            Assert.That(shelf!.Count, Is.EqualTo(_placer.OnALot.Length), "a row is missing");
+            Assert.That(shelf.IsOpen, Is.False, "the panel is up before a lot was pressed");
+
+            Assert.That(GameServices.TryGet(out BuildSite? site), Is.True);
+            int free = site!.Lots[0].Number;
+
+            _placer.Planning = true;
+            _placer.PickLot(free);
+            yield return null;
+
+            Assert.That(shelf.IsOpen, Is.True, "pressing the plus opened nothing");
+            Assert.That(shelf.Header, Does.Contain(free.ToString()), "the panel names no lot");
+
+            // Leaving build mode takes it away with the bar.
+            _placer.Planning = false;
+            yield return null;
+            yield return null;
+
+            Assert.That(shelf.IsOpen, Is.False, "the panel outlived build mode");
+
+            // And a night shuts it whatever else is going on.
+            _placer.Planning = true;
+            _placer.PickLot(free);
+            yield return null;
+            Assert.That(shelf.IsOpen, Is.True);
+
+            _placer.Barred = true;
+            yield return null;
+            Assert.That(shelf.IsOpen, Is.False, "the panel stayed up into the night");
+
+            _placer.Barred = false;
+        }
+
+        /// <summary>
+        /// PROJECT.md 4.2.5. The square was chosen when the plus was pressed, so the row is the
+        /// whole decision. A second click on the same square is only a chance to miss it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PressingARowBuildsOnThatLot()
+        {
+            LotShelfPresenter? shelf = Object.FindAnyObjectByType<LotShelfPresenter>();
+            Assert.That(shelf, Is.Not.Null);
+
+            Assert.That(GameServices.TryGet(out BuildSite? site), Is.True);
+            Assert.That(GameServices.TryGet(out Stockpile? stores), Is.True);
+
+            // Enough of everything, so what is being tested is the placing and not the price.
+            foreach (ResourceKind kind in System.Enum.GetValues(typeof(ResourceKind)))
+            {
+                stores!.Set(kind, 999);
+            }
+
+            int lot = site!.Lots[1].Number;
+            Assert.That(site.StandingOn(lot), Is.Zero, "the lot was not free to begin with");
+
+            _placer.Planning = true;
+            _placer.PickLot(lot);
+            yield return null;
+
+            shelf!.Pick(0);
+            yield return null;
+
+            Assert.That(
+                site.StandingOn(lot), Is.Not.Zero,
+                "pressing a row left the lot as empty as it found it");
+            Assert.That(
+                _placer.Holding, Is.Null, "the building stayed stuck to the cursor afterwards");
+            Assert.That(shelf.IsOpen, Is.False, "the panel outlived the question it asked");
+        }
+
+        /// <summary>
+        /// A refusal has to leave something to read. An empty hand and a shut panel would say
+        /// only that the press did nothing.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator ARowItCannotPayForBuildsNothingAndSaysSo()
+        {
+            LotShelfPresenter? shelf = Object.FindAnyObjectByType<LotShelfPresenter>();
+            Assert.That(shelf, Is.Not.Null);
+
+            Assert.That(GameServices.TryGet(out BuildSite? site), Is.True);
+            Assert.That(GameServices.TryGet(out Stockpile? stores), Is.True);
+
+            foreach (ResourceKind kind in System.Enum.GetValues(typeof(ResourceKind)))
+            {
+                stores!.Set(kind, 0);
+            }
+
+            int lot = site!.Lots[2].Number;
+            _placer.Planning = true;
+            _placer.PickLot(lot);
+            yield return null;
+
+            shelf!.Pick(0);
+            yield return null;
+
+            Assert.That(site.StandingOn(lot), Is.Zero, "a penniless colony built something");
+            Assert.That(
+                _placer.LastVerdict,
+                Is.EqualTo(PlacementVerdict.CannotAfford),
+                "the line under the bar has nothing to say about the refusal");
+            Assert.That(
+                _placer.Holding, Is.Not.Null,
+                "a refusal emptied the hand, so the hint is about nothing");
+            Assert.That(shelf.IsOpen, Is.True, "a refusal shut the panel the player was reading");
+
+            _placer.Hold(null);
+        }
+
+        /// <summary>
+        /// PROJECT.md 4.2.5. Building is a mode: the colony's own readouts are about running the
+        /// colony, and a number that cannot be acted on is a number in the way.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator BuildModeClearsTheColonyOffTheScreen()
+        {
+            BuildModeFocus? focus = Object.FindAnyObjectByType<BuildModeFocus>();
+            Assert.That(focus, Is.Not.Null, "nothing clears the HUD for build mode");
+            Assert.That(focus!.Count, Is.GreaterThan(0), "the switch has nothing to switch");
+
+            BuildBarPresenter? bar = Object.FindAnyObjectByType<BuildBarPresenter>();
+            Assert.That(bar, Is.Not.Null, "there is no hammer to press");
+
+            // Driven by the shelf rather than by setting Planning, because the hammer is what
+            // the player presses and this is a test about what pressing it does.
+            bar!.Show(false);
+            yield return null;
+
+            GameObject? roster = GameObject.Find("Colony Roster");
+            GameObject? orders = GameObject.Find("Colony Orders");
+            GameObject? store = GameObject.Find("Store 0");
+
+            Assert.That(roster, Is.Not.Null, "the colony is hidden by daylight");
+            Assert.That(orders, Is.Not.Null);
+            Assert.That(store, Is.Not.Null);
+
+            bar.Show(true);
+            yield return null;
+
+            Assert.That(focus.IsFocused, Is.True);
+            Assert.That(roster!.activeInHierarchy, Is.False, "the roster stayed up");
+            Assert.That(orders!.activeInHierarchy, Is.False, "the task card stayed up");
+            Assert.That(store!.activeInHierarchy, Is.False, "the stores stayed up");
+
+            // And what the player is actually using had better still be on screen.
+            Assert.That(
+                GameObject.Find("Build Bar"), Is.Not.Null, "build mode hid the build bar");
+            Assert.That(
+                GameObject.Find("Build Hint"),
+                Is.Not.Null,
+                "build mode hid the line that says why a spot is refused");
+
+            bar.Show(false);
+            yield return null;
+
+            Assert.That(roster.activeInHierarchy, Is.True, "the colony never came back");
+            Assert.That(orders.activeInHierarchy, Is.True, "the task card never came back");
+        }
+
+        [UnityTest]
+        public IEnumerator NoKeybindLineSitsOnTheHud()
+        {
+            GameObject? hintObject = GameObject.Find("Build Hint Presenter");
+            Assert.That(hintObject, Is.Not.Null);
+            var hint = hintObject!.GetComponent<BuildHintPresenter>();
+
+            ColonyPresenter? colony = Object.FindAnyObjectByType<ColonyPresenter>();
+            Assert.That(colony, Is.Not.Null, "nothing reports the day");
+
+            // Empty hands, nothing clicked, and a colony that has not lived a day yet: the
+            // state a base opens in, and the state it spends most of its time in.
+            _placer.Hold(null);
+            yield return null;
+            yield return null;
+
+            Assert.That(hint.Text, Is.Empty, "the hint line is writing a tutorial again");
+            Assert.That(colony!.DayText, Is.Empty, "the day line is writing a tutorial again");
+
+            // Nothing on the whole daytime HUD should be naming a key either.
+            foreach (UnityEngine.UI.Text label in
+                     Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsInactive.Include))
+            {
+                Assert.That(
+                    label.text,
+                    Does.Not.Contain("WASD").And.Not.Contain("TAB  PICK"),
+                    $"'{label.name}' still lists keys");
+            }
         }
 
         [UnityTest]

@@ -214,6 +214,79 @@ namespace ZombieGame.Editor.Scenes
             return fill;
         }
 
+        /// <summary>
+        /// Creates a bar pinned to the top middle of the screen and returns its fill.
+        /// </summary>
+        /// <remarks>
+        /// The corner is where the player's own numbers go, and this is not one of them: it
+        /// belongs to whatever is trying to kill them, so it is drawn where they are already
+        /// looking instead of where they check between fights.
+        /// Returns the fill, and hands back the bar's root in <paramref name="panel"/>, which
+        /// is what gets switched off when there is nothing to show.
+        /// </remarks>
+        /// <param name="parent">The canvas the bar belongs to.</param>
+        /// <param name="name">Name of the bar's root object.</param>
+        /// <param name="size">Width and height of the bar in reference pixels.</param>
+        /// <param name="top">How far below the top edge it hangs.</param>
+        /// <param name="trackColour">The empty bar behind the fill.</param>
+        /// <param name="fillColour">Starting colour of the fill.</param>
+        /// <param name="panel">The root to switch off when the bar is not wanted.</param>
+        public static Image CreateTopBar(
+            Transform parent,
+            string name,
+            Vector2 size,
+            float top,
+            Color trackColour,
+            Color fillColour,
+            out GameObject panel)
+        {
+            var barObject = new GameObject(name, typeof(RectTransform));
+            barObject.transform.SetParent(parent, worldPositionStays: false);
+            panel = barObject;
+
+            var rect = (RectTransform)barObject.transform;
+            rect.anchorMin = new Vector2(0.5f, 1f);
+            rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -top);
+            rect.sizeDelta = size;
+
+            Image track = barObject.AddComponent<Image>();
+            track.color = trackColour;
+            track.raycastTarget = false;
+
+            Sprite? trackSprite = HudArt.BarTrack();
+            if (trackSprite is not null)
+            {
+                track.sprite = trackSprite;
+                track.type = Image.Type.Sliced;
+                track.color = Color.white;
+            }
+
+            var fillObject = new GameObject($"{name} Fill", typeof(RectTransform));
+            fillObject.transform.SetParent(barObject.transform, worldPositionStays: false);
+
+            var fillRect = (RectTransform)fillObject.transform;
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.pivot = Vector2.zero;
+
+            Image fill = fillObject.AddComponent<Image>();
+            fill.color = fillColour;
+            fill.raycastTarget = false;
+
+            Sprite? fillSprite = HudArt.BarFill();
+            if (fillSprite is not null)
+            {
+                fill.sprite = fillSprite;
+                fill.type = Image.Type.Sliced;
+            }
+
+            fillRect.offsetMin = new Vector2(2f, 2f);
+            fillRect.offsetMax = new Vector2(-2f, -2f);
+            return fill;
+        }
+
         /// <summary>Space kept between a button's label and its edge, on each side.</summary>
         private const float ButtonPadding = 14f;
 

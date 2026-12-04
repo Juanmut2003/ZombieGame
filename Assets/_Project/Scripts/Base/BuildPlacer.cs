@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using ZombieGame.Core;
@@ -98,6 +99,36 @@ namespace ZombieGame.Base
         /// <summary>What can be built, in the order the number keys pick them.</summary>
         public BuildingDefinition[] Catalogue => _catalogue;
 
+        /// <summary>
+        /// The catalogue's buildings that may go anywhere: what the build bar holds.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.5. Split from the lot buildings because the two answer different
+        /// questions — "where do I want this?" against "what goes on this square?" — and a shelf
+        /// that mixes them offers a barracks whose ground has already been decided.
+        /// Worked out once in Start and kept: the catalogue is a serialized field that nothing
+        /// changes while the base is open, and two allocations a frame for a menu that never
+        /// moves is the kind of thing CLAUDE.md 3 is about.
+        /// </remarks>
+        public BuildingDefinition[] Anywhere { get; private set; } =
+            Array.Empty<BuildingDefinition>();
+
+        /// <summary>
+        /// The catalogue's buildings that need a lot: what the lot panel holds.
+        /// </summary>
+        public BuildingDefinition[] OnALot { get; private set; } =
+            Array.Empty<BuildingDefinition>();
+
+        /// <summary>
+        /// The lot whose panel is open, or zero when none is.
+        /// </summary>
+        /// <remarks>
+        /// A number rather than a <see cref="BuildLot"/> because that is what the site counts
+        /// lots by, and because zero is a lot that does not exist — so "nothing is open" needs
+        /// no second field to say it.
+        /// </remarks>
+        public int PickedLot { get; private set; }
+
         /// <summary>The plot. Null until Start has run.</summary>
         public BuildSite? Site => _siteView == null ? null : _siteView.Site;
 
@@ -117,6 +148,7 @@ namespace ZombieGame.Base
 
         private void Start()
         {
+            SortTheShelves();
             GameServices.TryGet(out _bus);
             GameServices.TryGet(out _stores);
             GameServices.TryGet(out _pointer);
@@ -134,10 +166,17 @@ namespace ZombieGame.Base
             if (Barred)
             {
                 _ghost?.Hide();
+                PickedLot = 0;
                 return;
             }
 
             ReadKeys();
+
+            // Leaving build mode takes the panel with it, the same way it takes the bar.
+            if (!Planning)
+            {
+                PickedLot = 0;
+            }
 
             if (!TryPointer(out Vector2 pointer) || Site is null)
             {
@@ -156,6 +195,17 @@ namespace ZombieGame.Base
             if (Holding == null)
             {
                 _ghost?.Hide();
+
+                // Pressing the plus on a free lot is what opens that lot's panel, and a click
+                // on anything else shuts it. The plus is drawn by the overlay and has no
+                // collider of its own, so "pressed the plus" is the same arithmetic the overlay
+                // paints with: the click landed inside a free lot while the hammer is down.
+                if (Planning && !OverTheHud && Mouse.current is not null
+                    && Mouse.current.leftButton.wasPressedThisFrame)
+                {
+                    PickLot(LotUnderPointer.Exists ? LotUnderPointer.Number : 0);
+                }
+
                 return;
             }
 
@@ -180,6 +230,95 @@ namespace ZombieGame.Base
             }
         }
 
+        /// <summary>
+        /// Sorts the catalogue into the two shelves. Public so the scene builder can lay the
+        /// menus out at build time without pressing play.
+        /// </summary>
+        public void SortTheShelves()
+        {
+            var anywhere = new List<BuildingDefinition>(_catalogue.Length);
+            var lots = new List<BuildingDefinition>(_catalogue.Length);
+
+            foreach (BuildingDefinition what in _catalogue)
+            {
+                if (what == null)
+                {
+                    continue;
+                }
+
+                (what.NeedsALot ? lots : anywhere).Add(what);
+            }
+
+            Anywhere = anywhere.ToArray();
+            OnALot = lots.ToArray();
+        }
+
+        /// <summary>
+        /// Puts a building straight onto a lot, without a second click on the ground.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.5. The square was chosen when the plus was pressed, so the panel's row
+        /// is the whole decision; asking for a click on the same square again only invites the
+        /// player to miss it. The free-placement buildings keep the ghost and the click, because
+        /// <i>where</i> is the whole question for a fence and no question at all for a barracks.
+        /// A refusal leaves the building in hand on purpose, so the line under the bar can name
+        /// it — "CANNOT AFFORD" with an empty hand would be a message about nothing.
+        /// </remarks>
+        /// <returns>True when something went up.</returns>
+        public bool BuildOnTheLot(BuildingDefinition? what, int number)
+        {
+            BuildSite? site = Site;
+            if (what == null || site is null || number <= 0)
+            {
+                return false;
+            }
+
+            // In hand first, so Judge and the hint line are both asking about this building and
+            // not about whatever was held a moment ago.
+            Hold(what);
+
+            BuildingFootprint footprint = what.Footprint;
+            PlacementVerdict ground = site.CheckLot(number, footprint);
+            LastVerdict = ground != PlacementVerdict.Ok
+                ? ground
+                : CanAfford ? PlacementVerdict.Ok : PlacementVerdict.CannotAfford;
+
+            if (LastVerdict != PlacementVerdict.Ok
+                || !site.TryPlaceOnLot(number, footprint, what, out int id))
+            {
+                return false;
+            }
+
+            // Only once the ground is actually claimed, as everywhere else: paying first and
+            // then finding the lot taken is how a colony ends up poorer with nothing to show.
+            _stores?.TrySpend(what.Cost);
+
+            Raise(id);
+            _bus?.Publish(new BuildingPlacedEvent(id, site.Lot(number).CornerFor(footprint), what));
+
+            // The question the panel was opened to ask is answered.
+            PickedLot = 0;
+            Hold(null);
+            return true;
+        }
+
+        /// <summary>Opens the panel for a lot. Zero closes whatever is open.</summary>
+        /// <remarks>
+        /// Refuses a lot that does not exist or already has something on it: the plus is only
+        /// drawn on free lots, so a panel over an occupied one could only come from a stale
+        /// click, and it would offer buildings that cannot go there.
+        /// </remarks>
+        public void PickLot(int number)
+        {
+            if (number <= 0 || Site is null || Site.StandingOn(number) != 0)
+            {
+                PickedLot = 0;
+                return;
+            }
+
+            PickedLot = number;
+        }
+
         /// <summary>Takes a building in hand. Null empties the hands.</summary>
         public void Hold(BuildingDefinition? what)
         {
@@ -191,9 +330,14 @@ namespace ZombieGame.Base
             }
         }
 
-        /// <summary>Picks the nth thing in the catalogue, counting from zero.</summary>
+        /// <summary>Picks the nth slot of the build bar, counting from zero.</summary>
+        /// <remarks>
+        /// The bar, not the whole catalogue: the number keys are a shortcut to the slots the
+        /// player can see, and a key that reached a lot building would hand them something the
+        /// bar never offered (PROJECT.md 4.2.5).
+        /// </remarks>
         public void Hold(int index) =>
-            Hold((uint)index < (uint)_catalogue.Length ? _catalogue[index] : null);
+            Hold((uint)index < (uint)Anywhere.Length ? Anywhere[index] : null);
 
         /// <summary>
         /// Where what is being held would stand if it were put down at this point.
@@ -253,6 +397,15 @@ namespace ZombieGame.Base
 
             Raise(id);
             _bus?.Publish(new BuildingPlacedEvent(id, cell, Holding));
+
+            // The panel was opened to ask what goes on this square. Once something does, the
+            // question is answered and leaving it up would offer a second barracks for ground
+            // that is no longer free.
+            if (PickedLot != 0 && site.StandingOn(PickedLot) != 0)
+            {
+                PickedLot = 0;
+            }
+
             return true;
         }
 
@@ -321,8 +474,8 @@ namespace ZombieGame.Base
                 return;
             }
 
-            // The first six of the catalogue on the number keys. A real build menu replaces
-            // this; until there is one, something has to be able to pick a building.
+            // The first six slots of the build bar on the number keys, for anybody who has
+            // learnt them. The lot buildings have no key: they are reached from the lot.
             if (keyboard.digit1Key.wasPressedThisFrame)
             {
                 Hold(0);

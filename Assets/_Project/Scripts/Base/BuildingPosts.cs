@@ -36,5 +36,25 @@ namespace ZombieGame.Base
             float y = Mathf.Max(room.yMin, room.yMax - 0.5f);
             return new Vector2(x, y);
         }
+
+        /// <summary>
+        /// Where somebody working at a building they cannot go inside stands: on the ground in
+        /// front of its doorway, clear of its walls.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md 4.2.4. For the watchtower and anything else drawn from the side. Two
+        /// reasons, and either would be enough. A tower has no inside to walk into — it is a
+        /// ladder and a platform — and its two-by-two room is shallower than its own doorway is
+        /// wide, so a route into it fails and the worker gives up and potters about the plot
+        /// instead. That was the bug: a guard assigned to a tower who never went near it.
+        /// Half a cell out from the front wall, so the body stands clear of the walls and the
+        /// drawing can be lifted onto the platform from there.
+        /// </remarks>
+        public static Vector2 AtTheFoot(BuildingFootprint footprint)
+        {
+            Rect door = BuildingWalls.Doorway(footprint);
+            return new Vector2(
+                door.center.x, (-footprint.Height * 0.5f) - 0.5f);
+        }
     }
 }

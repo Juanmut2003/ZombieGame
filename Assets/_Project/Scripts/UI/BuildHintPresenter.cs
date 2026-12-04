@@ -25,21 +25,21 @@ namespace ZombieGame.UI
         private Text? _line;
 
         // A label's glyphs are drawn white and multiplied by one vertex colour, so these are the
-        // line's whole appearance. They are the HUD's dark blue at three strengths: a refusal washes out
-        // towards grey instead of turning red, which is the direction the rest of the interface
-        // is headed — an option that cannot be taken goes pale, not alarming.
-        // Full strength is the same blue as BaseSceneBuilder's HudInk.
+        // line's whole appearance. They are the HUD's black at three strengths: a refusal washes
+        // out towards grey instead of turning red, which is the direction the rest of the
+        // interface is headed — an option that cannot be taken goes pale, not alarming.
+        // Full strength is the same black as BaseSceneBuilder's HudInk (PROJECT.md 4.2.5).
         [Tooltip("Colour while the spot will take it.")]
         [SerializeField]
-        private Color _allowed = new(0.15f, 0.23f, 0.56f, 1f);
+        private Color _allowed = new(0.06f, 0.06f, 0.08f, 1f);
 
         [Tooltip("Colour while it will not. Pale, rather than a warning of its own.")]
         [SerializeField]
-        private Color _refused = new(0.42f, 0.45f, 0.55f, 1f);
+        private Color _refused = new(0.42f, 0.42f, 0.44f, 1f);
 
         [Tooltip("Colour while nothing is being held.")]
         [SerializeField]
-        private Color _idle = new(0.28f, 0.33f, 0.52f, 1f);
+        private Color _idle = new(0.26f, 0.26f, 0.28f, 1f);
 
         /// <summary>What the line currently says. For tests.</summary>
         public string Text => _line == null ? string.Empty : _line.text;
@@ -63,8 +63,12 @@ namespace ZombieGame.UI
             {
                 if (!ShowSelected())
                 {
-                    _line.text =
-                        "WASD  WALK    1-6  BUILD    ESC  DROP    CLICK A BUILDING  ITS MENU";
+                    // Empty rather than a list of keys. PROJECT.md 4.2.5: the row says what is
+                    // happening, and with empty hands and nothing clicked nothing is, so a
+                    // keybind line here was a tutorial left across the screen for the whole
+                    // game. The colour is still set, so the next real line is not painted in
+                    // whatever the last verdict left behind.
+                    _line.text = string.Empty;
                     _line.color = _idle;
                 }
 
