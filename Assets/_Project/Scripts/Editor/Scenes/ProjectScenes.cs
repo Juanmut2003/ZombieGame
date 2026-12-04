@@ -40,6 +40,9 @@ namespace ZombieGame.Editor.Scenes
         /// <summary>The farmstead zone.</summary>
         public static readonly string MissionFarm = PathFor(GameScenes.MissionFarm);
 
+        /// <summary>The castle zone.</summary>
+        public static readonly string MissionCastle = PathFor(GameScenes.MissionCastle);
+
         /// <summary>The asset path of a scene with that name.</summary>
         public static string PathFor(string sceneName) => $"{Folder}/{sceneName}.unity";
     }

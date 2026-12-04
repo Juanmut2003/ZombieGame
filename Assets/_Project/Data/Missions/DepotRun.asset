@@ -14,7 +14,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: ZombieGame.Missions::ZombieGame.Missions.MissionDefinition
   _displayName: Depot Run
   _objectiveText: Strip the depot and get out through the yard
-  _suppliesWanted: 6
+  _suppliesWanted: 30
   _extractionSeconds: 4
+  _lootTable:
+  - _kind: 0
+    _amount: 12
+  - _kind: 3
+    _amount: 6
+  - _kind: 0
+    _amount: 10
+  - _kind: 3
+    _amount: 5
+  - _kind: 0
+    _amount: 14
+  - _kind: 2
+    _amount: 4
+  - _kind: 0
+    _amount: 10
+  - _kind: 3
+    _amount: 6
+  _ammoTable:
+  - 0
+  - 0
+  - 4
+  - 0
+  - 0
+  - 6
+  - 0
+  - 0
   _zombiesOnStart: 18
   _startingHeat: 0

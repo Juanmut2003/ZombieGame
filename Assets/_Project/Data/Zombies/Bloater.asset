@@ -34,5 +34,6 @@ MonoBehaviour:
   _ballistic: 1
   _fire: 1
   _toxic: 1
+  _inTheCrowd: 1
   _skins:
   - {fileID: 11400000, guid: 34b7dd86b330d7c438f1fe8d99e03aee, type: 2}

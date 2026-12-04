@@ -13,8 +13,34 @@ MonoBehaviour:
   m_Name: TownRun
   m_EditorClassIdentifier: ZombieGame.Missions::ZombieGame.Missions.MissionDefinition
   _displayName: Town Run
-  _objectiveText: Find ten supplies and leave through the park
-  _suppliesWanted: 10
+  _objectiveText: Find forty supplies and leave through the park
+  _suppliesWanted: 40
   _extractionSeconds: 4
+  _lootTable:
+  - _kind: 0
+    _amount: 6
+  - _kind: 1
+    _amount: 4
+  - _kind: 0
+    _amount: 4
+  - _kind: 2
+    _amount: 5
+  - _kind: 0
+    _amount: 5
+  - _kind: 3
+    _amount: 3
+  - _kind: 1
+    _amount: 5
+  - _kind: 2
+    _amount: 4
+  _ammoTable:
+  - 0
+  - 0
+  - 5
+  - 0
+  - 0
+  - 0
+  - 8
+  - 0
   _zombiesOnStart: 26
   _startingHeat: 0

@@ -1,4 +1,5 @@
 #nullable enable
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -56,6 +57,22 @@ namespace ZombieGame.Tests.EditMode
             Assert.That(paths, Is.Not.Empty, "a game with no zombies in it");
             return paths;
         }
+
+        /// <summary>
+        /// The kinds a crowd is made of: everything except the placed bosses.
+        /// </summary>
+        /// <remarks>
+        /// Three of the rules below are about the crowd rather than about zombies — how long a
+        /// body stands up to a bat, how fast it gives up on you. A boss is the deliberate
+        /// exception to every one of them (PROJECT.md §8) and would otherwise have to be tuned
+        /// down into an ordinary zombie to keep the suite green, which is the test deciding the
+        /// design. The rules that are about zombies at all — that it can see, that it is slower
+        /// than a walk, that it fits in the crowd grid — still run over every kind.
+        /// </remarks>
+        private static string[] EveryCrowdZombie() =>
+            EveryZombie()
+                .Where(path => Load<ZombieDefinition>(path).InTheCrowd)
+                .ToArray();
 
         [TestCaseSource(nameof(EveryZombie))]
         public void AZombieAssetIsFilledIn(string path)
@@ -149,7 +166,7 @@ namespace ZombieGame.Tests.EditMode
                 "a rested character should manage more than one swing");
         }
 
-        [TestCaseSource(nameof(EveryZombie))]
+        [TestCaseSource(nameof(EveryCrowdZombie))]
         public void TheBatKillsAZombieInAFewSwings(string path)
         {
             WeaponDefinition bat = Load<WeaponDefinition>(BatPath);
@@ -267,7 +284,7 @@ namespace ZombieGame.Tests.EditMode
             Assert.That(zombie.Senses.ListenSeconds, Is.GreaterThan(0.5f));
         }
 
-        [TestCaseSource(nameof(EveryZombie))]
+        [TestCaseSource(nameof(EveryCrowdZombie))]
         public void AZombieCanBeEscapedButNotTrivially(string path)
         {
             ZombieDefinition zombie = Load<ZombieDefinition>(path);
@@ -330,7 +347,7 @@ namespace ZombieGame.Tests.EditMode
             Assert.That(pistol.ProjectileReach, Is.GreaterThan(bat.Range * 4f));
         }
 
-        [TestCaseSource(nameof(EveryZombie))]
+        [TestCaseSource(nameof(EveryCrowdZombie))]
         public void APistolKillsAZombieInFewerShotsThanSwings(string path)
         {
             WeaponDefinition pistol = Load<WeaponDefinition>(PistolPath);
@@ -344,6 +361,38 @@ namespace ZombieGame.Tests.EditMode
                 shots,
                 Is.InRange(1, 5),
                 $"{zombie.DisplayName} takes {shots} rounds from the {pistol.DisplayName}");
+        }
+
+        /// <remarks>
+        /// The other half of scoping the rules above: a boss is allowed to be slow and hard to
+        /// kill, but not to be slow and easy to kill. Without this the exemption is a hole a
+        /// mistuned asset falls straight through.
+        /// </remarks>
+        [Test]
+        public void ABossIsWorthTheNameOrThereIsNoBoss()
+        {
+            WeaponDefinition bat = Load<WeaponDefinition>(BatPath);
+
+            foreach (string path in EveryZombie())
+            {
+                ZombieDefinition boss = Load<ZombieDefinition>(path);
+                if (boss.InTheCrowd)
+                {
+                    continue;
+                }
+
+                float perSwing = boss.Resistances.Apply(bat.CreateDamage(attackerId: 1));
+                Assert.That(perSwing, Is.GreaterThan(0f), $"{boss.DisplayName} cannot be hit");
+
+                int swings = Mathf.CeilToInt(boss.MaxHealth / perSwing);
+                Assert.That(
+                    swings,
+                    Is.InRange(12, 40),
+                    $"{boss.DisplayName} takes {swings} swings of the {bat.DisplayName}");
+
+                // Long enough that walking out of the room is not the whole answer.
+                Assert.That(boss.Instincts.GiveUpSeconds, Is.GreaterThanOrEqualTo(30f));
+            }
         }
 
         [Test]

@@ -31,5 +31,8 @@ namespace ZombieGame.Core.SceneFlow
 
         /// <summary>The farmstead: open ground, two buildings, and a track through it.</summary>
         public const string MissionFarm = "Mission_Farm";
+
+        /// <summary>Schloss Schwanstein: a ruined castle on three floors.</summary>
+        public const string MissionCastle = "Mission_Castle";
     }
 }

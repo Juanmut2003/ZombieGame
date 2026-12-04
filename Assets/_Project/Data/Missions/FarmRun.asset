@@ -14,25 +14,34 @@ MonoBehaviour:
   m_EditorClassIdentifier: ZombieGame.Missions::ZombieGame.Missions.MissionDefinition
   _displayName: Farm Run
   _objectiveText: Strip the farmhouse and the barn, then leave by the north track
-  _suppliesWanted: 6
+  _suppliesWanted: 30
   _extractionSeconds: 4
   _lootTable:
-  - _kind: 0
-    _amount: 3
   - _kind: 1
-    _amount: 2
-  - _kind: 0
-    _amount: 2
-  - _kind: 2
-    _amount: 3
-  - _kind: 0
-    _amount: 3
-  - _kind: 3
-    _amount: 2
+    _amount: 12
   - _kind: 1
-    _amount: 3
+    _amount: 10
   - _kind: 2
-    _amount: 2
+    _amount: 10
+  - _kind: 0
+    _amount: 8
+  - _kind: 2
+    _amount: 12
+  - _kind: 1
+    _amount: 14
+  - _kind: 2
+    _amount: 8
+  - _kind: 0
+    _amount: 6
+  _ammoTable:
+  - 0
+  - 0
+  - 0
+  - 3
+  - 0
+  - 0
+  - 0
+  - 0
   _zombiesOnStart: 16
   _startingHeat: 0
   _noiseFactor: 1

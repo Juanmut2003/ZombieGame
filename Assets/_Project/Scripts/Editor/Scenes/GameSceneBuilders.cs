@@ -660,6 +660,7 @@ namespace ZombieGame.Editor.Scenes
                 ProjectScenes.MissionTown,
                 ProjectScenes.MissionDepot,
                 ProjectScenes.MissionFarm,
+                ProjectScenes.MissionCastle,
             };
 
             var scenes = new List<EditorBuildSettingsScene>();

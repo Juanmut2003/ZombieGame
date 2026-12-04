@@ -129,6 +129,12 @@ namespace ZombieGame.Editor.Input
             takedown.AddBinding("<Keyboard>/f");
             takedown.AddBinding("<Gamepad>/buttonNorth");
 
+            // Held, not pressed. Patching up takes a moment on purpose (PROJECT.md 4.3), and a
+            // key that healed on the way down would be an undo button rather than a decision.
+            InputAction medkit = gameplay.AddAction("UseMedkit", InputActionType.Button);
+            medkit.AddBinding("<Keyboard>/q");
+            medkit.AddBinding("<Gamepad>/dpad/up");
+
             return asset;
         }
     }
