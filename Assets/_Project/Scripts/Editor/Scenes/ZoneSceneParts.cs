@@ -98,6 +98,15 @@ namespace ZombieGame.Editor.Scenes
         private static readonly int[] HotbarIcons = { 1, 4, 9 };
         private static readonly Color HudCalm = new(0.45f, 0.55f, 0.62f, 1f);
         private static readonly Color HudAmmo = new(0.82f, 0.81f, 0.76f, 1f);
+
+        /// <summary>The medicine count. Green, and the only green on the HUD.</summary>
+        private static readonly Color HudMedkit = new(0.55f, 0.78f, 0.56f, 1f);
+
+        /// <summary>The boss bar: the one red thing on a HUD that is otherwise all greens.</summary>
+        private static readonly Color HudBoss = new(0.72f, 0.22f, 0.24f, 1f);
+
+        /// <summary>The companion's health. Green, so it is not mistaken for the player's own.</summary>
+        private static readonly Color HudCompanion = new(0.42f, 0.62f, 0.36f, 1f);
         private static readonly Vector2 HotbarSlot = new(86f, 22f);
 
         /// <summary>
@@ -176,6 +185,9 @@ namespace ZombieGame.Editor.Scenes
             CreateHeatBar(canvas);
             CreateMinimap(scene, canvas, squad);
             CreateAmmoLabel(canvas.transform);
+            CreateMedkitLabel(canvas.transform);
+            CreateBossBar(canvas.transform);
+            CreateCompanionRow(canvas.transform);
             CreateHotbar(canvas.transform);
             CreateMissionLines(canvas);
             CreateResultPanel(canvas);
@@ -291,6 +303,15 @@ namespace ZombieGame.Editor.Scenes
         /// pixels to the drawing's own width.
         /// </remarks>
         private const int Skirt = 12;
+
+        /// <summary>
+        /// How far apart two floors of a zone are laid, edge to edge past their own skirts.
+        /// </summary>
+        /// <remarks>
+        /// More than a zombie can hear a gunshot across and more than it can see, so nothing on one
+        /// floor ever reacts to anything on another.
+        /// </remarks>
+        private const int FloorGap = 64;
 
         /// <summary>Where the task card's top-left corner sits, measured from the screen's.</summary>
         /// <remarks>
@@ -476,6 +497,117 @@ namespace ZombieGame.Editor.Scenes
             AmmoPresenter presenter = presenterObject.AddComponent<AmmoPresenter>();
 
             var serialized = new SerializedObject(presenter);
+            serialized.FindProperty("_label").objectReferenceValue = label;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// What is left to patch up with, directly under the ammunition count.
+        /// </summary>
+        /// <remarks>
+        /// Together with the rounds rather than next to the health bar on purpose. The bar says
+        /// how badly the player is doing; these two say what they have left to do anything about
+        /// it with, and they are read in the same glance between fights.
+        /// </remarks>
+        internal static void CreateMedkitLabel(Transform parent)
+        {
+            Text label = UiSceneParts.CreateLabel(
+                parent,
+                "Medkit Label",
+                "MEDS 0",
+                anchoredPosition: new Vector2(330f, -244f),
+                size: new Vector2(140f, 20f),
+                fontSize: 15,
+                colour: HudMedkit,
+                alignment: TextAnchor.MiddleRight);
+
+            var presenterObject = new GameObject("Medkit Presenter", typeof(RectTransform));
+            presenterObject.transform.SetParent(parent, worldPositionStays: false);
+            MedkitPresenter presenter = presenterObject.AddComponent<MedkitPresenter>();
+
+            var serialized = new SerializedObject(presenter);
+            serialized.FindProperty("_label").objectReferenceValue = label;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// The bar a boss fight is read from, across the top. Hidden until there is one.
+        /// </summary>
+        /// <remarks>
+        /// Built into every zone rather than only into the castle. It costs one hidden object
+        /// in a zone with no boss, and the alternative is a builder that has to be told which
+        /// zones have one — which is the same fact written down twice, and the second copy is
+        /// the one that goes stale when a boss moves.
+        /// </remarks>
+        /// <summary>
+        /// The companion's name and health, above the MC's own bars.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §9. Above the player's health rather than beside it, so the corner reads
+        /// downwards as "them, then me": a row that appears only on the runs somebody came along
+        /// must not shift the bars the player reads on every run.
+        /// </remarks>
+        internal static void CreateCompanionRow(Transform parent)
+        {
+            Image fill = UiSceneParts.CreateCornerBar(
+                parent,
+                "Companion Bar",
+                size: new Vector2(184f, 12f),
+                margin: new Vector2(24f, 120f),
+                trackColour: HudTrack,
+                fillColour: HudCompanion);
+
+            GameObject panel = fill.transform.parent.gameObject;
+
+            Text label = UiSceneParts.CreateLabel(
+                panel.transform,
+                "Companion Name",
+                string.Empty,
+                anchoredPosition: new Vector2(92f, 20f),
+                size: new Vector2(184f, 16f),
+                fontSize: 12,
+                colour: HudMuted,
+                alignment: TextAnchor.MiddleLeft);
+
+            var presenterObject = new GameObject("Companion Presenter", typeof(RectTransform));
+            presenterObject.transform.SetParent(parent, worldPositionStays: false);
+            CompanionPresenter presenter = presenterObject.AddComponent<CompanionPresenter>();
+
+            var serialized = new SerializedObject(presenter);
+            serialized.FindProperty("_panel").objectReferenceValue = panel;
+            serialized.FindProperty("_fill").objectReferenceValue = fill;
+            serialized.FindProperty("_label").objectReferenceValue = label;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        internal static void CreateBossBar(Transform parent)
+        {
+            Image fill = UiSceneParts.CreateTopBar(
+                parent,
+                "Boss Bar",
+                size: new Vector2(420f, 18f),
+                top: 26f,
+                trackColour: HudTrack,
+                fillColour: HudBoss,
+                out GameObject panel);
+
+            Text label = UiSceneParts.CreateLabel(
+                panel.transform,
+                "Boss Name",
+                string.Empty,
+                anchoredPosition: new Vector2(0f, 16f),
+                size: new Vector2(420f, 18f),
+                fontSize: 13,
+                colour: HudMuted,
+                alignment: TextAnchor.MiddleCenter);
+
+            var presenterObject = new GameObject("Boss Bar Presenter", typeof(RectTransform));
+            presenterObject.transform.SetParent(parent, worldPositionStays: false);
+            BossBarPresenter presenter = presenterObject.AddComponent<BossBarPresenter>();
+
+            var serialized = new SerializedObject(presenter);
+            serialized.FindProperty("_panel").objectReferenceValue = panel;
+            serialized.FindProperty("_fill").objectReferenceValue = fill;
             serialized.FindProperty("_label").objectReferenceValue = label;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -871,9 +1003,22 @@ namespace ZombieGame.Editor.Scenes
         /// layer of their own while the floor carries neither.
         /// </remarks>
         /// <returns>Where the map's markers ended up, in world coordinates.</returns>
-        internal static ZoneMap PaintTiles(Scene scene, string[] rows)
+        internal static ZoneMap PaintTiles(Scene scene, string[] rows) =>
+            PaintFloors(scene, ZoneLayout.Single(rows));
+
+        /// <summary>
+        /// Paints a zone of one or more floors into the same four tilemaps.
+        /// </summary>
+        /// <remarks>
+        /// Each floor is painted exactly as a single drawing is, shifted along by its own offset,
+        /// so a floor of a castle and a street of the town share every rule about walls, roofs and
+        /// ground. What a floor adds is the stairs between it and the next, which the builder turns
+        /// into <see cref="StairPoint"/> objects from <see cref="ZoneMap.Stairs"/>.
+        /// </remarks>
+        internal static ZoneMap PaintFloors(Scene scene, ZoneLayout layout)
         {
             var map = new ZoneMap();
+            string[] entry = layout.Entry;
 
             Tile? floor = TileAssetFactory.GetOrCreate(FloorSprite, Tile.ColliderType.None);
             Tile? wall = TileAssetFactory.GetOrCreate(WallSprite, Tile.ColliderType.Grid);
@@ -915,6 +1060,21 @@ namespace ZombieGame.Editor.Scenes
             Tile[] gateSet = TownArt.Gate();
             Tile[] binSet = TownArt.Bins();
             Tile[] lampSet = TownArt.LampPost();
+
+            // The castle's own pieces, made only for a zone with floors: a rebuild of the town has
+            // no business adding tile assets to the project. Each falls back to the town piece it
+            // is a tinted copy of, so a clone without the art still builds a whole zone.
+            bool castle = layout.Floors.Count > 1;
+            Tile[] stoneSet = castle ? Prefer(TownArt.StoneFacade(), facadeSet) : facadeSet;
+            Tile[] stoneCornerSet = castle ? Prefer(TownArt.StoneCorner(), stoneSet) : cornerSet;
+            Tile[] stoneLeftSet =
+                castle ? Prefer(TownArt.StoneCornerFlipped(), stoneCornerSet) : cornerLeftSet;
+            Tile[] checkerSet = castle ? TownArt.CheckerFloor() : System.Array.Empty<Tile>();
+            Tile[] carpetSet = castle ? Prefer(TownArt.Carpet(), floorSet) : floorSet;
+            Tile[] stairsUpSet = castle ? Prefer(TownArt.StairsUp(), stepsSet) : stepsSet;
+            Tile[] stairsDownSet = castle ? Prefer(TownArt.StairsDown(), stepsSet) : stepsSet;
+            Tile[] fountainSet = castle ? Prefer(TownArt.Fountain(), binSet) : binSet;
+            Tile? voidTile = castle ? TownArt.Void() : null;
             // The pieces no character places: a kerb and a roof edge are not things a person
             // draws, they are what the shape of the street and of the building imply. One asset
             // per quarter turn, looked up once here rather than once per cell.
@@ -940,7 +1100,7 @@ namespace ZombieGame.Editor.Scenes
             Tile? lineAlong = TownArt.CentreLine(across: false) ?? CainosArt.RoadLine(across: false);
             Tile? lineAcross = TownArt.CentreLine(across: true) ?? CainosArt.RoadLine(across: true);
 
-            if (floor is null || wall is null || rows.Length == 0)
+            if (floor is null || wall is null || entry.Length == 0)
             {
                 Debug.LogWarning("[Zone] tile placeholders are missing; the floor stays empty.");
                 return map;
@@ -969,226 +1129,323 @@ namespace ZombieGame.Editor.Scenes
             // Palette, and the one a rebuild carries across instead of throwing away.
             HandPaintedLayer.Create(scene);
 
-            int height = rows.Length;
-            int width = rows[0].Length;
-
-            // Ground past the drawing, and the camera held inside all of it. A zone is a drawing
-            // with an edge; a window wider or taller than that drawing would otherwise show the
-            // camera's clear colour down the side, which in a fullscreen game reads as black
-            // bars rather than as the end of the map. The walls round the drawing still stop
-            // anybody walking out into it — this is backdrop, not somewhere to go.
-            int left = -(width / 2) - Skirt;
-            int bottom = -(height / 2) - Skirt;
-            map.Ground = new Rect(
-                left - 0.5f, bottom - 0.5f, width + (Skirt * 2), height + (Skirt * 2));
-
-            for (int row = bottom; row < bottom + height + (Skirt * 2); row++)
+            // Floors are laid side by side in the one scene, the entry floor at the middle and the
+            // others a floor's width and a gap away. Far enough that nothing on one floor can see
+            // or hear anything on another, which is the whole of keeping zombies on their floor.
+            int pitch = entry[0].Length + (Skirt * 2) + FloorGap;
+            var stairCells = new List<(int Level, int Column, int Row)>();
+            for (int level = 0; level < layout.Floors.Count; level++)
             {
-                for (int column = left; column < left + width + (Skirt * 2); column++)
+                string[] rows = layout.Floors[level];
+                int originX = (level - layout.EntryFloor) * pitch;
+                int originY = 0;
+                bool checkered = layout.IsCheckered(level);
+                int height = rows.Length;
+                int width = rows[0].Length;
+
+                // Ground past the drawing, and the camera held inside all of it. A zone is a drawing
+                // with an edge; a window wider or taller than that drawing would otherwise show the
+                // camera's clear colour down the side, which in a fullscreen game reads as black
+                // bars rather than as the end of the map. The walls round the drawing still stop
+                // anybody walking out into it — this is backdrop, not somewhere to go.
+                int left = -(width / 2) - Skirt + originX;
+                int bottom = -(height / 2) - Skirt + originY;
+                var floorGround = new Rect(
+                    left - 0.5f, bottom - 0.5f, width + (Skirt * 2), height + (Skirt * 2));
+                map.Floors.Add(new ZoneFloor(
+                    level < layout.FloorNames.Count ? layout.FloorNames[level] : $"Floor {level}",
+                    width,
+                    height,
+                    originX,
+                    originY,
+                    floorGround));
+                if (level == layout.EntryFloor)
                 {
-                    floorMap.SetTile(
-                        new Vector3Int(column, row, 0),
-                        Variant(grassSet, grass ?? floor, column, row, 1));
+                    map.Ground = floorGround;
                 }
-            }
 
-            for (int row = 0; row < height; row++)
-            {
-                for (int column = 0; column < width && column < rows[row].Length; column++)
+                // Outside is grass on the floor the squad walks in on. On every other floor it is
+                // the dark past the edge of the building: grass under an upper storey is a lie.
+                bool outdoors = level == layout.EntryFloor || voidTile is null;
+
+                for (int row = bottom; row < bottom + height + (Skirt * 2); row++)
                 {
-                    char marker = rows[row][column];
-                    if (marker == ' ')
+                    for (int column = left; column < left + width + (Skirt * 2); column++)
                     {
-                        continue;
+                        floorMap.SetTile(
+                            new Vector3Int(column, row, 0),
+                            outdoors ? Variant(grassSet, grass ?? floor, column, row, 1) : voidTile);
                     }
+                }
 
-                    // Rows read downwards the way they are written; the world counts y upwards.
-                    var cell = new Vector3Int(column - (width / 2), ((height - 1 - row) - (height / 2)), 0);
-                    var at = new Vector2(cell.x, cell.y);
-
-                    if (marker == ZoneGround.Brick || marker == ZoneGround.Timber)
+                for (int row = 0; row < height; row++)
+                {
+                    for (int column = 0; column < width && column < rows[row].Length; column++)
                     {
-                        // The one side of a building you are actually looking at gets its front;
-                        // the rest of it is roof. The art is drawn from slightly above, with an
-                        // eave along the top, so it only reads right on the wall whose outside
-                        // is below it on the screen.
-                        // Where that front stops, it gets the corner post instead of another
-                        // window, so a terrace ends in an edge rather than in mid-brick.
-                        bool timber = marker == ZoneGround.Timber;
-                        if (!ZoneGround.IsFrontWall(rows, column, row))
+                        char marker = rows[row][column];
+                        if (marker == ' ')
                         {
-                            // Everything that is not the front is roof, and which piece of roof
-                            // follows from how deep into the building the cell sits.
-                            ZoneGround.RoofPiece shape =
-                                ZoneGround.ShapeOfRoof(rows, column, row, out int roofTurns);
-                            Tile? piece = shape switch
+                            continue;
+                        }
+
+                        // Rows read downwards the way they are written; the world counts y upwards.
+                        var cell = new Vector3Int(
+                            column - (width / 2) + originX, ((height - 1 - row) - (height / 2)) + originY, 0);
+                        var at = new Vector2(cell.x, cell.y);
+
+                        if (marker == ZoneGround.Brick || marker == ZoneGround.Timber
+                            || marker == ZoneGround.Stone)
+                        {
+                            // The one side of a building you are actually looking at gets its front;
+                            // the rest of it is roof. The art is drawn from slightly above, with an
+                            // eave along the top, so it only reads right on the wall whose outside
+                            // is below it on the screen.
+                            // Where that front stops, it gets the corner post instead of another
+                            // window, so a terrace ends in an edge rather than in mid-brick.
+                            bool timber = marker == ZoneGround.Timber;
+                            bool stone = marker == ZoneGround.Stone;
+                            if (!ZoneGround.IsFrontWall(rows, column, row))
                             {
-                                ZoneGround.RoofPiece.Eave => eaves[roofTurns],
-                                ZoneGround.RoofPiece.Ridge => ridges[roofTurns],
-                                ZoneGround.RoofPiece.Hip => hips[roofTurns],
-                                ZoneGround.RoofPiece.Gable => gables[roofTurns],
+                                // Everything that is not the front is roof, and which piece of roof
+                                // follows from how deep into the building the cell sits.
+                                ZoneGround.RoofPiece shape =
+                                    ZoneGround.ShapeOfRoof(rows, column, row, out int roofTurns);
+                                Tile? piece = shape switch
+                                {
+                                    ZoneGround.RoofPiece.Eave => eaves[roofTurns],
+                                    ZoneGround.RoofPiece.Ridge => ridges[roofTurns],
+                                    ZoneGround.RoofPiece.Hip => hips[roofTurns],
+                                    ZoneGround.RoofPiece.Gable => gables[roofTurns],
+                                    _ => null,
+                                };
+
+                                wallMap.SetTile(
+                                    cell, piece ?? Variant(wallSet, wall, column, row, 3));
+                                continue;
+                            }
+
+                            if (ZoneGround.IsFrontEnd(rows, column, row, out bool mirrored))
+                            {
+                                // The post is drawn facing right, so the left-hand end of a run gets
+                                // the same drawing turned over.
+                                Tile[] posts = stone
+                                    ? (mirrored ? stoneLeftSet : stoneCornerSet)
+                                    : timber
+                                        ? (mirrored ? timberLeftSet : timberCornerSet)
+                                        : (mirrored ? cornerLeftSet : cornerSet);
+
+                                wallMap.SetTile(cell, Variant(posts, wall, column, row, 11));
+                                continue;
+                            }
+
+                            wallMap.SetTile(
+                                cell,
+                                stone
+                                    ? Variant(stoneSet, wall, column, row, 21)
+                                    : timber
+                                        ? Variant(timberSet, wall, column, row, 12)
+                                        : Variant(facadeSet, wall, column, row, 8));
+                            continue;
+                        }
+
+                        // A garage door and a weathered roof: pieces of a building that are put
+                        // where somebody drew them rather than scattered by a hash.
+                        if (marker == ZoneGround.Garage)
+                        {
+                            wallMap.SetTile(cell, Variant(garageSet, wall, column, row, 13));
+                            continue;
+                        }
+
+                        if (marker == ZoneGround.Ruin)
+                        {
+                            wallMap.SetTile(cell, Variant(ruinSet, wall, column, row, 14));
+                            continue;
+                        }
+
+                        // The gap in a fence, drawn on the layer that stops nobody: a gate the
+                        // colony cannot walk through is a fence with a picture of a gate on it.
+                        if (marker == 'G')
+                        {
+                            floorMap.SetTile(cell, Variant(grassSet, grass ?? floor, column, row, 1));
+                            scrubMap.SetTile(cell, Variant(gateSet, tree, column, row, 17));
+                            continue;
+                        }
+
+                        // Steps and a crossing: ground in their own right, walked over like any
+                        // other. Written before the general case because each is its own drawing
+                        // rather than a variant of the ground it sits in.
+                        if (marker == ZoneGround.Steps)
+                        {
+                            floorMap.SetTile(cell, Variant(stepsSet, pavement ?? floor, column, row, 18));
+                            continue;
+                        }
+
+                        if (marker == ZoneGround.Crossing)
+                        {
+                            floorMap.SetTile(cell, Variant(crossingSet, road ?? floor, column, row, 19));
+                            continue;
+                        }
+
+                        // A burnt-out car blocks a street without walling it off, which is the kind
+                        // of obstacle a town needs and a drawn map cannot say with '#'.
+                        if (marker == 'v' || marker == 'f')
+                        {
+                            floorMap.SetTile(
+                                cell,
+                                marker == 'v'
+                                    ? Variant(roadSet, road ?? floor, column, row, 4)
+                                    : Variant(grassSet, grass ?? floor, column, row, 1));
+
+                            wallMap.SetTile(
+                                cell,
+                                marker == 'v'
+                                    ? Variant(wreckSet, wall, column, row, 9)
+                                    : Variant(fenceSet, wall, column, row, 10));
+                            continue;
+                        }
+
+                        // Scrub stands on the ground it grew out of, so the grass carries on
+                        // underneath it and the edge of a wood stops looking like a cut-out. It is
+                        // painted on a layer of its own, above the walls and with no collision:
+                        // the scrub layer is what the zone later reads as cover.
+                        if (marker == 't')
+                        {
+                            floorMap.SetTile(cell, Variant(grassSet, grass ?? floor, column, row, 1));
+                            scrubMap.SetTile(cell, Variant(bushSet, tree, column, row, 2));
+                            continue;
+                        }
+
+                        // A carpet is a floor of its own, and a staircase is a floor that carries the
+                        // squad somewhere else: both are drawn where somebody wrote them and neither
+                        // takes its ground from the cells around it.
+                        if (marker == ZoneGround.Carpet)
+                        {
+                            floorMap.SetTile(cell, Variant(carpetSet, floor, column, row, 23));
+                            continue;
+                        }
+
+                        if (ZoneStairs.IsStair(marker))
+                        {
+                            floorMap.SetTile(
+                                cell,
+                                Variant(
+                                    marker == ZoneStairs.Up ? stairsUpSet : stairsDownSet,
+                                    floor,
+                                    column,
+                                    row,
+                                    24));
+                            stairCells.Add((level, column, row));
+                            continue;
+                        }
+
+                        // What a cell is standing on, which is not the same as what is standing on
+                        // it: a crate, a nest or the way out keeps the road or grass it was put on.
+                        char ground = ZoneGround.Under(rows, column, row);
+
+                        floorMap.SetTile(cell, ground switch
+                        {
+                            'g' => Variant(grassSet, grass ?? floor, column, row, 1),
+                            'r' => Variant(roadSet, road ?? floor, column, row, 4),
+                            'p' => Variant(pavementSet, pavement ?? floor, column, row, 5),
+                            'd' => Variant(doorwaySet, pavement ?? floor, column, row, 7),
+                            ZoneGround.Carpet =>
+                                Variant(carpetSet, floor, column, row, 23),
+                            _ => checkered && checkerSet.Length == 2
+                                ? checkerSet[(column + row) & 1]
+                                : Variant(floorSet, floor, column, row, 6),
+                        });
+
+                        if (ground == 'r')
+                        {
+                            // Where the carriageway stops, it stops at a kerb rather than at the
+                            // edge of a tile.
+                            ZoneGround.RoadEdge edge =
+                                ZoneGround.EdgeOfRoad(rows, column, row, out int kerbTurns);
+                            Tile? kerb = edge switch
+                            {
+                                ZoneGround.RoadEdge.KerbGrass => kerbVerge[kerbTurns],
+                                ZoneGround.RoadEdge.KerbLine => kerbLine[kerbTurns],
+                                ZoneGround.RoadEdge.Curve => kerbCurve[kerbTurns],
+                                ZoneGround.RoadEdge.Junction =>
+                                    Variant(junctionSet, road ?? floor, column, row, 20),
                                 _ => null,
                             };
 
-                            wallMap.SetTile(
-                                cell, piece ?? Variant(wallSet, wall, column, row, 3));
-                            continue;
+                            if (kerb != null)
+                            {
+                                floorMap.SetTile(cell, kerb);
+                            }
+
+                            // A broken line down the middle of the street, every second cell.
+                            if (ZoneGround.IsStreetCentre(rows, column, row, out bool northSouth)
+                                && (northSouth ? row : column) % 2 == 0)
+                            {
+                                markingMap.SetTile(cell, northSouth ? lineAlong : lineAcross);
+                            }
                         }
 
-                        if (ZoneGround.IsFrontEnd(rows, column, row, out bool mirrored))
+                        switch (marker)
                         {
-                            // The post is drawn facing right, so the left-hand end of a run gets
-                            // the same drawing turned over.
-                            Tile[] posts = timber
-                                ? mirrored ? timberLeftSet : timberCornerSet
-                                : mirrored ? cornerLeftSet : cornerSet;
+                            case 'P':
+                                map.PlayerStart = at;
+                                break;
+                            case 'X':
+                                map.Extraction = at;
+                                break;
+                            case 'L':
+                                map.Loot.Add(at);
+                                map.LootRooms.Add(layout.RoomAt(level, column, row)?.Name);
+                                break;
+                            case 'Z':
+                                map.ZombieNests.Add(at);
+                                break;
 
-                            wallMap.SetTile(cell, Variant(posts, wall, column, row, 11));
-                            continue;
+                            // One body, where the map put it. A nest would scatter several and
+                            // shuffle them between builds, which is the opposite of a boss.
+                            case 'K':
+                                map.Bosses.Add(at);
+                                break;
+
+                            // Bins and a lamp post stand on whatever ground they were put on, which
+                            // the line above has just painted, and block it like a wreck does.
+                            case 'b':
+                                wallMap.SetTile(cell, Variant(binSet, wall, column, row, 15));
+                                break;
+                            case 'l':
+                                wallMap.SetTile(cell, Variant(lampSet, wall, column, row, 16));
+                                break;
+
+                            // A fountain stands on the pavement it was put on and blocks it like bins.
+                            case ZoneGround.Fountain:
+                                wallMap.SetTile(cell, Variant(fountainSet, wall, column, row, 22));
+                                break;
                         }
-
-                        wallMap.SetTile(
-                            cell,
-                            timber
-                                ? Variant(timberSet, wall, column, row, 12)
-                                : Variant(facadeSet, wall, column, row, 8));
-                        continue;
-                    }
-
-                    // A garage door and a weathered roof: pieces of a building that are put
-                    // where somebody drew them rather than scattered by a hash.
-                    if (marker == ZoneGround.Garage)
-                    {
-                        wallMap.SetTile(cell, Variant(garageSet, wall, column, row, 13));
-                        continue;
-                    }
-
-                    if (marker == ZoneGround.Ruin)
-                    {
-                        wallMap.SetTile(cell, Variant(ruinSet, wall, column, row, 14));
-                        continue;
-                    }
-
-                    // The gap in a fence, drawn on the layer that stops nobody: a gate the
-                    // colony cannot walk through is a fence with a picture of a gate on it.
-                    if (marker == 'G')
-                    {
-                        floorMap.SetTile(cell, Variant(grassSet, grass ?? floor, column, row, 1));
-                        scrubMap.SetTile(cell, Variant(gateSet, tree, column, row, 17));
-                        continue;
-                    }
-
-                    // Steps and a crossing: ground in their own right, walked over like any
-                    // other. Written before the general case because each is its own drawing
-                    // rather than a variant of the ground it sits in.
-                    if (marker == ZoneGround.Steps)
-                    {
-                        floorMap.SetTile(cell, Variant(stepsSet, pavement ?? floor, column, row, 18));
-                        continue;
-                    }
-
-                    if (marker == ZoneGround.Crossing)
-                    {
-                        floorMap.SetTile(cell, Variant(crossingSet, road ?? floor, column, row, 19));
-                        continue;
-                    }
-
-                    // A burnt-out car blocks a street without walling it off, which is the kind
-                    // of obstacle a town needs and a drawn map cannot say with '#'.
-                    if (marker == 'v' || marker == 'f')
-                    {
-                        floorMap.SetTile(
-                            cell,
-                            marker == 'v'
-                                ? Variant(roadSet, road ?? floor, column, row, 4)
-                                : Variant(grassSet, grass ?? floor, column, row, 1));
-
-                        wallMap.SetTile(
-                            cell,
-                            marker == 'v'
-                                ? Variant(wreckSet, wall, column, row, 9)
-                                : Variant(fenceSet, wall, column, row, 10));
-                        continue;
-                    }
-
-                    // Scrub stands on the ground it grew out of, so the grass carries on
-                    // underneath it and the edge of a wood stops looking like a cut-out. It is
-                    // painted on a layer of its own, above the walls and with no collision:
-                    // the scrub layer is what the zone later reads as cover.
-                    if (marker == 't')
-                    {
-                        floorMap.SetTile(cell, Variant(grassSet, grass ?? floor, column, row, 1));
-                        scrubMap.SetTile(cell, Variant(bushSet, tree, column, row, 2));
-                        continue;
-                    }
-
-                    // What a cell is standing on, which is not the same as what is standing on
-                    // it: a crate, a nest or the way out keeps the road or grass it was put on.
-                    char ground = ZoneGround.Under(rows, column, row);
-
-                    floorMap.SetTile(cell, ground switch
-                    {
-                        'g' => Variant(grassSet, grass ?? floor, column, row, 1),
-                        'r' => Variant(roadSet, road ?? floor, column, row, 4),
-                        'p' => Variant(pavementSet, pavement ?? floor, column, row, 5),
-                        'd' => Variant(doorwaySet, pavement ?? floor, column, row, 7),
-                        _ => Variant(floorSet, floor, column, row, 6),
-                    });
-
-                    if (ground == 'r')
-                    {
-                        // Where the carriageway stops, it stops at a kerb rather than at the
-                        // edge of a tile.
-                        ZoneGround.RoadEdge edge =
-                            ZoneGround.EdgeOfRoad(rows, column, row, out int kerbTurns);
-                        Tile? kerb = edge switch
-                        {
-                            ZoneGround.RoadEdge.KerbGrass => kerbVerge[kerbTurns],
-                            ZoneGround.RoadEdge.KerbLine => kerbLine[kerbTurns],
-                            ZoneGround.RoadEdge.Curve => kerbCurve[kerbTurns],
-                            ZoneGround.RoadEdge.Junction =>
-                                Variant(junctionSet, road ?? floor, column, row, 20),
-                            _ => null,
-                        };
-
-                        if (kerb != null)
-                        {
-                            floorMap.SetTile(cell, kerb);
-                        }
-
-                        // A broken line down the middle of the street, every second cell.
-                        if (ZoneGround.IsStreetCentre(rows, column, row, out bool northSouth)
-                            && (northSouth ? row : column) % 2 == 0)
-                        {
-                            markingMap.SetTile(cell, northSouth ? lineAlong : lineAcross);
-                        }
-                    }
-
-                    switch (marker)
-                    {
-                        case 'P':
-                            map.PlayerStart = at;
-                            break;
-                        case 'X':
-                            map.Extraction = at;
-                            break;
-                        case 'L':
-                            map.Loot.Add(at);
-                            break;
-                        case 'Z':
-                            map.ZombieNests.Add(at);
-                            break;
-
-                        // Bins and a lamp post stand on whatever ground they were put on, which
-                        // the line above has just painted, and block it like a wreck does.
-                        case 'b':
-                            wallMap.SetTile(cell, Variant(binSet, wall, column, row, 15));
-                            break;
-                        case 'l':
-                            wallMap.SetTile(cell, Variant(lampSet, wall, column, row, 16));
-                            break;
                     }
                 }
+
+            }
+
+            // Every staircase knows where it puts the squad down. Worked out once every floor is
+            // placed, because the landing is on another floor.
+            foreach ((int stairLevel, int stairColumn, int stairRow) in stairCells)
+            {
+                char stair = layout.Floors[stairLevel][stairRow][stairColumn];
+                int target = ZoneStairs.TargetFloor(stair, stairLevel);
+                if (target < 0 || target >= layout.Floors.Count
+                    || !ZoneStairs.TryLanding(
+                        layout.Floors[target], stairColumn, stairRow, out int landColumn, out int landRow))
+                {
+                    Debug.LogWarning(
+                        $"[Zone] the stairs at {stairColumn},{stairRow} on floor {stairLevel} lead nowhere.");
+                    continue;
+                }
+
+                map.Stairs.Add(new StairSpot(
+                    map.Floors[stairLevel].Centre(stairColumn, stairRow),
+                    map.Floors[target].Centre(landColumn, landRow),
+                    stairLevel,
+                    target,
+                    map.Floors[target].Ground));
             }
 
             AddWallCollision(wallMap.gameObject);
@@ -1264,14 +1521,25 @@ namespace ZombieGame.Editor.Scenes
             Vector3 at,
             Vector2 area,
             int onStart,
-            IReadOnlyList<Vector2>? nests = null)
+            IReadOnlyList<Vector2>? nests = null,
+            string? boss = null)
         {
             // Two kinds, so a crowd reads as a crowd. One silhouette repeated eighteen times looks
             // like a rendering bug even when every one of them is walking its own way.
-            var kinds = new ZombieDefinition[ZombieKinds.Length];
+            // A boss kind goes in the same array, last: the body is drawn by reading the kind
+            // back out of it by TypeId, so a kind the director has never heard of would come
+            // out wearing whatever sits at that index. It is kept out of the random draw by the
+            // asset itself (ZombieDefinition.InTheCrowd), not by being kept out of this list.
+            bool crowned = boss is not null;
+            var kinds = new ZombieDefinition[ZombieKinds.Length + (crowned ? 1 : 0)];
             for (int i = 0; i < ZombieKinds.Length; i++)
             {
                 kinds[i] = RequireDefinition(ZombieKinds[i]);
+            }
+
+            if (crowned)
+            {
+                kinds[^1] = RequireDefinition(boss!);
             }
 
             GameObject directorObject = SceneBuilder.CreateObject(scene, "Zombie Director");
@@ -1307,6 +1575,39 @@ namespace ZombieGame.Editor.Scenes
 
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return director;
+        }
+
+        /// <summary>
+        /// Stands one boss on every spot the map marked, and returns how many were placed.
+        /// </summary>
+        /// <remarks>
+        /// Deliberately an object in the scene rather than a number on the director. A boss is
+        /// a place as much as it is a kind — the player should walk into the same room and find
+        /// the same thing standing in it — and a transform in the scene is the one version of
+        /// that which can be looked at, moved and seen in the editor without playing the zone.
+        /// </remarks>
+        internal static int CreateBosses(
+            Scene scene, ZombieDirector horde, string kindName, IReadOnlyList<Vector2> spots)
+        {
+            if (spots.Count == 0)
+            {
+                return 0;
+            }
+
+            ZombieDefinition kind = RequireDefinition(kindName);
+            for (int i = 0; i < spots.Count; i++)
+            {
+                GameObject standing = SceneBuilder.CreateObject(
+                    scene, spots.Count == 1 ? kindName : $"{kindName} {i + 1}");
+                standing.transform.position = new Vector3(spots[i].x, spots[i].y, 0f);
+
+                var serialized = new SerializedObject(standing.AddComponent<ZombieBoss>());
+                serialized.FindProperty("_horde").objectReferenceValue = horde;
+                serialized.FindProperty("_kind").objectReferenceValue = kind;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            return spots.Count;
         }
 
         /// <summary>
@@ -1495,6 +1796,49 @@ namespace ZombieGame.Editor.Scenes
             return player;
         }
 
+        /// <summary>
+        /// Puts the companion in the zone, a step behind the MC.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §9. Built into every zone and switched off again at runtime by
+        /// <see cref="CompanionPresence"/> when nobody was brought along: the scenes are saved in
+        /// the editor and who comes along is a runtime fact, so the figure has to be in the scene
+        /// already and be taken away rather than conjured into it.
+        /// A step behind rather than on the mark, so the two do not start inside each other and
+        /// get shoved apart by the physics solver on the first frame.
+        /// </remarks>
+        internal static Transform? CreateCompanion(
+            Scene scene, Transform? leader, ZombieDirector? horde, Vector2 at)
+        {
+            if (leader == null)
+            {
+                return null;
+            }
+
+            Transform? companion = AddActor(
+                scene, "Companion", PlayerSprite, new Vector3(at.x - 0.9f, at.y - 0.4f, 0f));
+
+            if (companion is not null)
+            {
+                MakeCompanion(companion.gameObject, leader, horde);
+            }
+
+            return companion;
+        }
+
+        /// <summary>Who drives a figure's legs.</summary>
+        internal enum Steering
+        {
+            /// <summary>The player's own devices. Exactly one figure per scene.</summary>
+            Keys = 0,
+
+            /// <summary>An input override written by an AI. The companion.</summary>
+            Code = 1,
+
+            /// <summary>Nothing: the legs are moved by something that is not a reader.</summary>
+            None = 2,
+        }
+
         /// <summary>Who a figure turns out to be once a run is under way.</summary>
         internal enum Dressing
         {
@@ -1548,16 +1892,18 @@ namespace ZombieGame.Editor.Scenes
         /// </remarks>
         /// <param name="player">The actor, with its sprite child already on it.</param>
         /// <param name="cast">Who they are. Null draws them as whatever sprite they were made with.</param>
-        /// <param name="steered">
-        /// Whether the keys drive them. False leaves the input reader off altogether, so that
-        /// something else can steer the legs — two readers in one scene would read the same keys
-        /// and walk both figures about together.
+        /// <param name="steering">
+        /// Who drives the legs. <see cref="Steering.Keys"/> binds the devices, which exactly one
+        /// figure in a scene may do — two bound readers would read the same keys and walk both
+        /// about together. <see cref="Steering.Code"/> puts a reader on with nothing bound, for a
+        /// companion whose AI holds the input override. <see cref="Steering.None"/> leaves the
+        /// reader off, for a stroller that is moved by something else entirely.
         /// </param>
         /// <param name="dressing">Who they turn out to be once a run is under way.</param>
         internal static Walker MakeWalkable(
             GameObject player,
             PlayableCharacter? cast,
-            bool steered = true,
+            Steering steering = Steering.Keys,
             Dressing dressing = Dressing.ThePick)
         {
             var body = player.AddComponent<Rigidbody2D>();
@@ -1581,12 +1927,20 @@ namespace ZombieGame.Editor.Scenes
             collider.offset = new Vector2(0f, 0.1f);
 
             PlayerInputReader? input = null;
-            if (steered)
+            if (steering != Steering.None)
             {
                 input = player.AddComponent<PlayerInputReader>();
-                var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(
-                    InputActionsGenerator.AssetPath);
-                if (actions is null)
+
+                // Nothing bound for a figure the code drives. The reader still holds everything
+                // the movement, the stance and the gun ask it for, and its own Update returns
+                // early while an override is set — so the AI writes to exactly the same surface
+                // the keys write to, and the character stack cannot tell the two apart.
+                InputActionAsset? actions = steering == Steering.Keys
+                    ? AssetDatabase.LoadAssetAtPath<InputActionAsset>(
+                        InputActionsGenerator.AssetPath)
+                    : null;
+
+                if (actions is null && steering == Steering.Keys)
                 {
                     Debug.LogWarning("[Sandbox] no input actions asset; the MC will not move.");
                 }
@@ -1594,7 +1948,9 @@ namespace ZombieGame.Editor.Scenes
                 var serializedInput = new SerializedObject(input);
                 serializedInput.FindProperty("_actions").objectReferenceValue = actions;
                 serializedInput.FindProperty("_mapName").stringValue =
-                    InputActionsGenerator.GameplayMap;
+                    steering == Steering.Keys ? InputActionsGenerator.GameplayMap : string.Empty;
+                serializedInput.FindProperty("_drivenByCode").boolValue =
+                    steering == Steering.Code;
                 serializedInput.ApplyModifiedPropertiesWithoutUndo();
             }
 
@@ -1749,6 +2105,16 @@ namespace ZombieGame.Editor.Scenes
             serializedInteractor.FindProperty("_input").objectReferenceValue = input;
             serializedInteractor.ApplyModifiedPropertiesWithoutUndo();
 
+            // Patching up. The run itself is wired in later, by whoever creates it: this is
+            // built for the base scene as well, where there is no run to spend medicine from.
+            PlayerMedkit medkit = player.AddComponent<PlayerMedkit>();
+            var serializedMedkit = new SerializedObject(medkit);
+            serializedMedkit.FindProperty("_input").objectReferenceValue = input;
+            serializedMedkit.FindProperty("_balance").objectReferenceValue = balance;
+            serializedMedkit.FindProperty("_vitals").objectReferenceValue =
+                player.GetComponent<CharacterVitals>();
+            serializedMedkit.ApplyModifiedPropertiesWithoutUndo();
+
             MakeArmed(player, input, stamina);
         }
 
@@ -1802,6 +2168,97 @@ namespace ZombieGame.Editor.Scenes
         }
 
         /// <summary>
+        /// Turns a placeholder into the survivor who came along: the MC's body, driven by code.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §9. Everything about walking and shooting is <see cref="MakeWalkable"/> and
+        /// <see cref="MakeArmed"/>, the same two calls the MC gets — the companion is the same
+        /// character with <see cref="Steering.Code"/> instead of the keys, and
+        /// <see cref="CompanionDriver"/> holding the override. What is left here is the three
+        /// things that are theirs rather than the player's: who they are, whose pockets the gun
+        /// spends, and who they are following.
+        /// Dressed as the spare so the pair are never the same person standing twice.
+        /// </remarks>
+        /// <param name="companion">The actor, with its sprite child already on it.</param>
+        /// <param name="leader">The MC, who they follow.</param>
+        /// <param name="horde">The zone's horde, for what is worth shooting at.</param>
+        internal static void MakeCompanion(
+            GameObject companion, Transform leader, ZombieDirector? horde)
+        {
+            CharacterRosterBuilder.EnsureAll();
+
+            var cast = AssetDatabase.LoadAssetAtPath<PlayableCharacter>(
+                CharacterRosterBuilder.SoldierPath);
+
+            Walker walker = MakeWalkable(companion, cast, Steering.Code, Dressing.TheSpare);
+
+            PlayerInputReader? input = walker.Input;
+            if (input == null)
+            {
+                Debug.LogWarning($"[Companion] {companion.name} has no reader; nobody will drive.");
+                return;
+            }
+
+            var balance = AssetDatabase.LoadAssetAtPath<BalanceConfig>(BalanceConfigPath);
+
+            // Who they are, and the component that takes them away again when the player did
+            // not bring anybody. Added before the belt, because the gun and the vitals both ask
+            // whether this object is a companion.
+            CompanionPresence presence = companion.AddComponent<CompanionPresence>();
+            var serializedPresence = new SerializedObject(presence);
+            serializedPresence.FindProperty("_vitals").objectReferenceValue =
+                companion.GetComponent<CharacterVitals>();
+            serializedPresence.ApplyModifiedPropertiesWithoutUndo();
+
+            // They are dressed as the spare, which needs to know who the MC is wearing so the
+            // two are never the same face.
+            SpareOutfit spare = companion.GetComponent<SpareOutfit>();
+            if (spare != null)
+            {
+                var serializedSpare = new SerializedObject(spare);
+                serializedSpare.FindProperty("_insteadOf").objectReferenceValue = cast;
+                serializedSpare.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            MonoBehaviour[] arms = MakeArmed(companion, input, walker.Stamina);
+
+            PlayerGun gun = companion.GetComponent<PlayerGun>();
+            var serializedGun = new SerializedObject(gun);
+            serializedGun.FindProperty("_pockets").enumValueIndex = (int)PlayerGun.Pockets.TheCompanion;
+            serializedGun.ApplyModifiedPropertiesWithoutUndo();
+
+            // Stood down with the MC, so a finished run does not leave them shooting at a zone
+            // that has stopped counting.
+            SquadStandDown standDown = companion.AddComponent<SquadStandDown>();
+            var serializedStandDown = new SerializedObject(standDown);
+            serializedStandDown.FindProperty("_input").objectReferenceValue = input;
+            serializedStandDown.ApplyModifiedPropertiesWithoutUndo();
+
+            CompanionDriver driver = companion.AddComponent<CompanionDriver>();
+            var serializedDriver = new SerializedObject(driver);
+            serializedDriver.FindProperty("_input").objectReferenceValue = input;
+            serializedDriver.FindProperty("_gun").objectReferenceValue = gun;
+            serializedDriver.FindProperty("_aim").objectReferenceValue =
+                companion.GetComponent<PlayerAim>();
+            serializedDriver.FindProperty("_leader").objectReferenceValue = leader;
+            serializedDriver.FindProperty("_horde").objectReferenceValue = horde;
+            serializedDriver.FindProperty("_balance").objectReferenceValue = balance;
+            serializedDriver.ApplyModifiedPropertiesWithoutUndo();
+
+            // The bat is the quiet option and the companion has no reason to prefer it: the AI
+            // only ever pulls the trigger, so the loud slot is the one in hand.
+            Loadout loadout = companion.GetComponent<Loadout>();
+            var serializedLoadout = new SerializedObject(loadout);
+            serializedLoadout.FindProperty("_selected").intValue = 1;
+            serializedLoadout.ApplyModifiedPropertiesWithoutUndo();
+
+            if (arms.Length == 0)
+            {
+                Debug.LogWarning($"[Companion] {companion.name} has nothing to fight with.");
+            }
+        }
+
+        /// <summary>
         /// Turns a placeholder into a survivor who walks a patch of ground on their own.
         /// </summary>
         /// <remarks>
@@ -1833,7 +2290,7 @@ namespace ZombieGame.Editor.Scenes
         {
             CharacterRosterBuilder.EnsureAll();
 
-            MakeWalkable(colonist, cast, steered: false, dressing: dressing);
+            MakeWalkable(colonist, cast, Steering.None, dressing);
 
             if (dressing == Dressing.TheSpare)
             {

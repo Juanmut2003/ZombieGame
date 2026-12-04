@@ -100,7 +100,24 @@ namespace ZombieGame.Missions
             // debrief and the number that reaches the stores are the same number.
             if (GameServices.TryGet(out RaidTrip? trip) && trip is not null)
             {
-                trip.Report(ended.MissionName, ended.Haul);
+                // Medkits, rounds and the wound follow the same rule the haul does: only what
+                // the squad was still holding when they got in the vehicle. A run that ended
+                // badly reports nothing left — going down costs the kit as well.
+                GameServices.TryGet(out SquadKit? kit);
+                bool carried = ended.Extracted && kit is not null;
+                // A companion comes home when they are alive and the squad extracted. Going
+                // down in the zone is permanent (PROJECT.md §9), and so is being left behind by
+                // a run that nobody walked out of.
+                bool companionHome = kit is not null && !kit.CompanionDown && ended.Extracted;
+
+                trip.Report(
+                    ended.MissionName,
+                    ended.Haul,
+                    carried ? kit!.Medkits : 0,
+                    kit?.Hurt ?? 0f,
+                    carried ? kit!.Rounds : 0,
+                    companionHome ? kit!.CompanionRounds : 0,
+                    companionHome);
             }
 
             // Only when nothing is going to be put in front of the player. The debrief answers

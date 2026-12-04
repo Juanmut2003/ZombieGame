@@ -434,5 +434,101 @@ namespace ZombieGame.Tests.EditMode
                 Is.EqualTo(ZoneGround.RoofPiece.Hip));
             Assert.That(other, Is.EqualTo(3));
         }
+
+        [Test]
+        public void ACastleWallIsAWallThatStopsPeopleAndIsDrawnInStone()
+        {
+            string[] map =
+            {
+                "ggggg",
+                "gSSSg",
+                "gSSSg",
+                "gSSSg",
+                "ggggg",
+            };
+
+            Assert.That(ZoneGround.IsWall(map, 2, 2), Is.True);
+            Assert.That(ZoneGround.IsSolid(ZoneGround.Stone), Is.True);
+            Assert.That(ZoneGround.MaterialAt(map, 2, 2), Is.EqualTo(ZoneGround.Stone));
+        }
+
+        [Test]
+        public void BrickAndTimberKeepTheirOwnMaterialNextToStone()
+        {
+            string[] map =
+            {
+                "gggggg",
+                "g##SSg",
+                "g##SSg",
+                "gggggg",
+            };
+
+            Assert.That(ZoneGround.MaterialAt(map, 1, 1), Is.EqualTo(ZoneGround.Brick));
+            Assert.That(ZoneGround.MaterialAt(map, 3, 1), Is.EqualTo(ZoneGround.Stone));
+        }
+
+        [Test]
+        public void ACarpetIsWalkedOverAndLiesOnTheFloorOfItsRoom()
+        {
+            string[] map =
+            {
+                "SSSSS",
+                "S...S",
+                "S.~.S",
+                "S...S",
+                "SSSSS",
+            };
+
+            Assert.That(ZoneGround.IsSolid(ZoneGround.Carpet), Is.False);
+            Assert.That(ZoneGround.Under(map, 2, 2), Is.EqualTo(ZoneGround.Indoors));
+        }
+
+        [Test]
+        public void AFountainStopsPeopleAndStairsDoNot()
+        {
+            Assert.That(ZoneGround.IsSolid(ZoneGround.Fountain), Is.True);
+            Assert.That(ZoneGround.IsSolid(ZoneStairs.Up), Is.False);
+            Assert.That(ZoneGround.IsSolid(ZoneStairs.Down), Is.False);
+            Assert.That(ZoneGround.IsSolid(ZoneGround.Indoors), Is.False);
+            Assert.That(ZoneGround.IsSolid(ZoneGround.Pavement), Is.False);
+        }
+
+        [Test]
+        public void AStairInARoomStandsOnTheRoomsFloor()
+        {
+            string[] map =
+            {
+                "SSSSS",
+                "S...S",
+                "S.<.S",
+                "S...S",
+                "SSSSS",
+            };
+
+            Assert.That(ZoneGround.Under(map, 2, 2), Is.EqualTo(ZoneGround.Indoors));
+        }
+
+        /// <remarks>
+        /// The King is drawn as a marker standing in the middle of a four-cell runner. Taking
+        /// the ground from the room instead of from the carpet cut a square of bare floor out
+        /// of the carpet exactly where the player is meant to be looking.
+        /// </remarks>
+        [Test]
+        public void SomethingStandingOnACarpetKeepsTheCarpet()
+        {
+            string[] map =
+            {
+                "SSSSSSS",
+                "S.~~~.S",
+                "S.~K~.S",
+                "S.~~~.S",
+                "SSSSSSS",
+            };
+
+            Assert.That(ZoneGround.Under(map, 3, 2), Is.EqualTo(ZoneGround.Carpet));
+
+            // And a marker on the bare floor beside it still stands on the floor.
+            Assert.That(ZoneGround.Under(map, 1, 2), Is.EqualTo(ZoneGround.Indoors));
+        }
     }
 }

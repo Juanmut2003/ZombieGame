@@ -100,6 +100,29 @@ namespace ZombieGame.Missions
         public int CarriedOf(ResourceKind kind) => _carried[(int)kind];
 
         /// <summary>
+        /// Uses something the squad is carrying, which it therefore does not bring home.
+        /// </summary>
+        /// <remarks>
+        /// The other half of <see cref="Collect"/>, and the reason medicine is worth looting
+        /// rather than only worth carrying: a dose used on the spot is one that never reaches
+        /// the stores, so healing in the field is paid for out of the run's own haul. That is
+        /// the trade PROJECT.md §4.3 asks for, and it only reads as a trade because the
+        /// objective counter goes down when it happens.
+        /// </remarks>
+        /// <returns>False when there is not that much in the squad's hands.</returns>
+        public bool TrySpend(ResourceKind kind, int amount)
+        {
+            if (IsOver || amount <= 0 || _carried[(int)kind] < amount)
+            {
+                return false;
+            }
+
+            _carried[(int)kind] -= amount;
+            Carried -= amount;
+            return true;
+        }
+
+        /// <summary>
         /// What came home, by store. Empty until the squad is out.
         /// </summary>
         /// <remarks>

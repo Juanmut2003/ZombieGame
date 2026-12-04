@@ -120,6 +120,12 @@ namespace ZombieGame.AI
         [SerializeField]
         private float _toxic = 1f;
 
+        [Tooltip(
+            "Whether the horde draws this kind at random. A boss is placed where the map put "
+            + "it and never scattered: a castle full of kings is a castle with no king in it.")]
+        [SerializeField]
+        private bool _inTheCrowd = true;
+
         [Header("Look")]
         [Tooltip("The looks this kind can wear. One is picked per zombie at spawn.")]
         [SerializeField]
@@ -127,6 +133,9 @@ namespace ZombieGame.AI
 
         /// <summary>Shown in the bestiary and debug overlays.</summary>
         public string DisplayName => _displayName;
+
+        /// <summary>Whether a crowd may draw this kind at random. False for a placed boss.</summary>
+        public bool InTheCrowd => _inTheCrowd;
 
         /// <summary>Health at full.</summary>
         public float MaxHealth => _maxHealth;

@@ -50,6 +50,15 @@ namespace ZombieGame.Editor.Scenes
         /// <summary>A roof the weather has been through.</summary>
         public const char Ruin = 'O';
 
+        /// <summary>A castle wall: the same job as a brick building, in grey stone.</summary>
+        public const char Stone = 'S';
+
+        /// <summary>A carpet on an indoor floor. Walked over, never stood on by anything else.</summary>
+        public const char Carpet = '~';
+
+        /// <summary>A fountain or a well in a courtyard. It stops people.</summary>
+        public const char Fountain = 'W';
+
         /// <summary>
         /// The ground a character counts as when something else is standing on it, or nul when
         /// it is not ground at all.
@@ -106,7 +115,7 @@ namespace ZombieGame.Editor.Scenes
         /// <summary>The ground most of a cell's neighbours are, or nul when none of them is ground.</summary>
         private static char Commonest(string[] rows, int column, int row, bool diagonals)
         {
-            int grass = 0, road = 0, pavement = 0, indoors = 0;
+            int grass = 0, road = 0, pavement = 0, indoors = 0, carpet = 0;
             for (int downwards = -1; downwards <= 1; downwards++)
             {
                 for (int across = -1; across <= 1; across++)
@@ -124,8 +133,17 @@ namespace ZombieGame.Editor.Scenes
                         case Road: road++; break;
                         case Pavement: pavement++; break;
                         case Indoors: indoors++; break;
+                        case Carpet: carpet++; break;
                     }
                 }
+            }
+
+            // A marker standing on a carpet keeps the carpet, the same way one standing on a
+            // road keeps the road. Without this the King came out standing on a square of bare
+            // floor cut out of the middle of his own carpet.
+            if (carpet > indoors && carpet >= grass && carpet >= road && carpet >= pavement)
+            {
+                return Carpet;
             }
 
             if (grass == 0 && road == 0 && pavement == 0)
@@ -174,7 +192,7 @@ namespace ZombieGame.Editor.Scenes
         public static bool IsFrontWall(string[] rows, int column, int row)
         {
             char self = At(rows, column, row);
-            if (self != Brick && self != Timber)
+            if (self != Brick && self != Timber && self != Stone)
             {
                 return false;
             }
@@ -217,7 +235,7 @@ namespace ZombieGame.Editor.Scenes
 
         /// <summary>Which material a building is built of, for picking its front.</summary>
         public static char MaterialAt(string[] rows, int column, int row) =>
-            At(rows, column, row) == Timber ? Timber : Brick;
+            At(rows, column, row) switch { Timber => Timber, Stone => Stone, _ => Brick };
 
         /// <summary>A piece of the edge of a road, as the art draws it.</summary>
         public enum RoadEdge
@@ -526,7 +544,18 @@ namespace ZombieGame.Editor.Scenes
         /// front, or a roof the weather has been through.
         /// </summary>
         public static bool IsWall(string[] rows, int column, int row) =>
-            At(rows, column, row) is Brick or Timber or Garage or Ruin;
+            At(rows, column, row) is Brick or Timber or Garage or Ruin or Stone;
+
+        /// <summary>
+        /// Whether a map character stops people: a wall in any material, or one of the props that
+        /// stand in the way — a wreck, a fence, bins, a lamp or torch, a fountain.
+        /// </summary>
+        /// <remarks>
+        /// Scrub and a gate are not here on purpose: scrub is cover that can be walked through and
+        /// a gate is the one cell of a fence people are meant to use.
+        /// </remarks>
+        public static bool IsSolid(char marker) =>
+            marker is Brick or Timber or Garage or Ruin or Stone or 'v' or 'f' or 'b' or 'l' or Fountain;
 
         /// <summary>The character at a cell, or a wall for anything off the map.</summary>
         private static char At(string[] rows, int column, int row) =>

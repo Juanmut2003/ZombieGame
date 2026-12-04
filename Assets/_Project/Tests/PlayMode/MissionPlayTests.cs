@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -394,6 +395,52 @@ namespace ZombieGame.Tests.PlayMode
                 cardRect.anchoredPosition.y,
                 Is.LessThanOrEqualTo(mapRect.anchoredPosition.y - mapRect.sizeDelta.y),
                 "the card should start below the map, not over it");
+        }
+
+        [UnityTest]
+        public IEnumerator TheTaskCardFoldsAwayWhenItsHeadingIsClicked()
+        {
+            TaskCardView? card =
+                Object.FindAnyObjectByType<TaskCardView>(FindObjectsInactive.Include);
+            Assert.That(card, Is.Not.Null, "the zone has no task card");
+            card!.Reveal();
+            yield return null;
+
+            GameObject? heading = GameObject.Find("Card Heading Button");
+            Assert.That(heading, Is.Not.Null, "the card's heading is not something to click");
+
+            Canvas canvas = card.GetComponentInParent<Canvas>();
+            var raycaster = canvas.GetComponent<GraphicRaycaster>();
+            Assert.That(raycaster, Is.Not.Null, "the HUD takes no clicks at all");
+
+            // A click at the heading has to reach the heading. The card's own paper takes clicks
+            // too — so that a building is not placed through a sheet of paper — and a card built
+            // with the paper in front of the heading would look exactly the same and never fold.
+            var rect = (RectTransform)heading!.transform;
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(
+                canvas.worldCamera, rect.TransformPoint(rect.rect.center));
+
+            var pointer = new PointerEventData(EventSystem.current) { position = screen };
+            var hits = new List<RaycastResult>();
+            raycaster!.Raycast(pointer, hits);
+
+            Assert.That(hits, Is.Not.Empty, "a click on the heading lands on nothing");
+            Assert.That(
+                hits[0].gameObject,
+                Is.EqualTo(heading),
+                $"{hits[0].gameObject.name} is in front of the card's heading");
+
+            bool before = card.Folded;
+            ExecuteEvents.Execute(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler);
+            yield return null;
+
+            Assert.That(card.Folded, Is.Not.EqualTo(before), "the heading does not fold the card");
+            Assert.That(card.RowsShown, Is.EqualTo(0), "a folded card is still showing its list");
+
+            ExecuteEvents.Execute(hits[0].gameObject, pointer, ExecuteEvents.pointerClickHandler);
+            yield return null;
+
+            Assert.That(card.Folded, Is.EqualTo(before), "it does not come back");
         }
     }
 }

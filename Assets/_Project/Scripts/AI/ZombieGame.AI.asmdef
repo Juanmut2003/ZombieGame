@@ -4,6 +4,7 @@
     "references": [
         "ZombieGame.Core",
         "ZombieGame.Combat",
+        "ZombieGame.Characters",
         "ZombieGame.Waves"
     ],
     "includePlatforms": [],

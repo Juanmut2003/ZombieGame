@@ -40,15 +40,21 @@ namespace ZombieGame.Missions
         [SerializeField]
         private ResourceAmount[] _lootTable =
         {
-            new(ResourceKind.Materials, 3),
-            new(ResourceKind.Food, 2),
-            new(ResourceKind.Materials, 2),
-            new(ResourceKind.Water, 3),
-            new(ResourceKind.Materials, 3),
-            new(ResourceKind.Fuel, 2),
-            new(ResourceKind.Food, 3),
-            new(ResourceKind.Water, 2),
+            new(ResourceKind.Materials, 6),
+            new(ResourceKind.Food, 4),
+            new(ResourceKind.Materials, 4),
+            new(ResourceKind.Water, 5),
+            new(ResourceKind.Materials, 5),
+            new(ResourceKind.Fuel, 3),
+            new(ResourceKind.Food, 5),
+            new(ResourceKind.Water, 4),
         };
+
+        [Tooltip(
+            "How many rounds each container holds, dealt round them the same way as the loot. "
+            + "Zeroes are the point: most crates hold none.")]
+        [SerializeField]
+        private int[] _ammoTable = { 0, 0, 4, 0, 0, 0, 6, 0 };
 
         [Header("Zone")]
         [Tooltip("How many zombies the zone starts with.")]
@@ -107,8 +113,31 @@ namespace ZombieGame.Missions
             return new[] { _lootTable[index] };
         }
 
+        /// <summary>
+        /// How many rounds one container holds, counting round the ammunition table.
+        /// </summary>
+        /// <remarks>
+        /// A column of its own rather than a <see cref="ResourceKind.Rounds"/> entry in
+        /// <see cref="LootFor"/>: rounds a squad finds mid-run go into the gun it is holding, not
+        /// into a sack that only opens at home. The stores get whatever is left when the squad
+        /// walks out, which is a different number.
+        /// </remarks>
+        public int AmmoFor(int container)
+        {
+            if (_ammoTable.Length == 0)
+            {
+                return 0;
+            }
+
+            int index = ((container % _ammoTable.Length) + _ammoTable.Length) % _ammoTable.Length;
+            return _ammoTable[index] < 0 ? 0 : _ammoTable[index];
+        }
+
         /// <summary>What the containers hold between them, one entry per container fill.</summary>
         public IReadOnlyList<ResourceAmount> LootTable => _lootTable;
+
+        /// <summary>The rounds the containers hold between them, one entry per container fill.</summary>
+        public IReadOnlyList<int> AmmoTable => _ammoTable;
 
         /// <summary>Builds the run's rules from this asset.</summary>
         public MissionProgress CreateProgress() => new(_suppliesWanted, _extractionSeconds);

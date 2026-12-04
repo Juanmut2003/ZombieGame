@@ -83,6 +83,11 @@ namespace ZombieGame.AI
         private const float RimFactor = 1.25f;
 
         private ZombieManager _manager = null!;
+
+        // Which entries of _definitions a crowd may draw. A boss sits in the same array,
+        // because TypeId indexes it and the drawing reads the kind back out of it, but it is
+        // never one of these: it is placed once, by name, and that is the whole of a boss.
+        private int[] _crowdKinds = System.Array.Empty<int>();
         private IQuarrySource? _crowd;
         private readonly List<Quarry> _hunted = new();
         private float[] _hurt = System.Array.Empty<float>();
@@ -132,6 +137,17 @@ namespace ZombieGame.AI
             _rimRandom = new System.Random(_seed ^ 0x5EED);
 
             _views = new ObjectPool<ZombieView>(CreateView, prewarm: _spawnOnStart);
+
+            var crowd = new List<int>(_definitions.Length);
+            for (int i = 0; i < _definitions.Length; i++)
+            {
+                if (_definitions[i] != null && _definitions[i].InTheCrowd)
+                {
+                    crowd.Add(i);
+                }
+            }
+
+            _crowdKinds = crowd.ToArray();
 
             // Anything that fires asks the locator who can be hit; the horde is the answer while
             // this zone is loaded. Replace rather than Register, so loading a zone twice does not
@@ -274,7 +290,7 @@ namespace ZombieGame.AI
                     (float)((_rimRandom.NextDouble() * 2d) - 1d) * spread,
                     (float)((_rimRandom.NextDouble() * 2d) - 1d) * spread);
 
-                int type = _rimRandom.Next(_definitions.Length);
+                int type = DrawKind(_rimRandom);
                 if (_manager.Spawn(_definitions[type], spot + scatter, type) != 0)
                 {
                     spawned++;
@@ -300,7 +316,7 @@ namespace ZombieGame.AI
                     Mathf.Cos(angle) * _spawnArea.x * RimFactor,
                     Mathf.Sin(angle) * _spawnArea.y * RimFactor);
 
-                int type = _rimRandom.Next(_definitions.Length);
+                int type = DrawKind(_rimRandom);
                 if (_manager.Spawn(_definitions[type], (Vector2)transform.position + rim, type) != 0)
                 {
                     spawned++;
@@ -317,6 +333,45 @@ namespace ZombieGame.AI
         // the next room, and the player learns to fight the building instead of the zombies.
         private void OnMeleeSwung(MeleeSwungEvent swing) =>
             _manager.ApplySwing(swing, _lineOfSight);
+
+        /// <summary>One of the kinds a crowd may draw, by index into the definitions.</summary>
+        /// <remarks>
+        /// Falls back to the whole array when no kind is marked as a crowd kind. A zone whose
+        /// only definition is a boss would otherwise have an empty horde and no hint why.
+        /// </remarks>
+        private int DrawKind(System.Random random) =>
+            _crowdKinds.Length > 0
+                ? _crowdKinds[random.Next(_crowdKinds.Length)]
+                : random.Next(_definitions.Length);
+
+        /// <summary>
+        /// Puts one zombie of a named kind down where it was asked for, outside the scatter.
+        /// </summary>
+        /// <remarks>
+        /// How a boss gets into a zone. The kind has to be one of this director's definitions
+        /// because the body is drawn by reading the kind back out of that array by TypeId; a
+        /// kind from anywhere else would come out looking like whatever sits at that index.
+        /// </remarks>
+        /// <returns>Its id, or zero when it could not be placed.</returns>
+        public int Place(ZombieDefinition? kind, Vector2 spot)
+        {
+            if (kind == null)
+            {
+                return 0;
+            }
+
+            int type = System.Array.IndexOf(_definitions, kind);
+            if (type < 0)
+            {
+                Debug.LogWarning(
+                    $"[Zombies] {kind.DisplayName} is not one of {name}'s kinds; not placed.");
+                return 0;
+            }
+
+            int id = _manager.Spawn(kind, spot, type);
+            SyncViews();
+            return id;
+        }
 
         private void Start()
         {
@@ -343,7 +398,7 @@ namespace ZombieGame.AI
                         (float)((random.NextDouble() * 2d) - 1d) * _spawnArea.x,
                         (float)((random.NextDouble() * 2d) - 1d) * _spawnArea.y);
 
-                int type = random.Next(_definitions.Length);
+                int type = DrawKind(random);
                 _manager.Spawn(_definitions[type], around + offset, type);
             }
 

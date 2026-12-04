@@ -48,6 +48,10 @@ namespace ZombieGame.Missions
         [SerializeField]
         private Sprite? _emptiedSprite;
 
+        [Tooltip("The ring drawn round it while there is still something inside.")]
+        [SerializeField]
+        private SpriteRenderer? _marker;
+
         private SpriteRenderer? _renderer;
         private EventBus? _bus;
         private float _searched;
@@ -58,12 +62,29 @@ namespace ZombieGame.Missions
         /// <summary>What is inside, by store.</summary>
         public IReadOnlyList<ResourceAmount> Contents => _contents;
 
+        /// <summary>
+        /// How many rounds are inside, which go to the gun rather than into the rucksack.
+        /// </summary>
+        public int Ammo => _ammo;
+
         /// <summary>What the display name of this container is, for the prompt.</summary>
         public string Label => IsEmpty ? "Empty" : "Search";
 
         /// <summary>How far through a search this is, 0 to 1.</summary>
         public float SearchFraction =>
             _searchSeconds <= 0f ? 1f : Mathf.Clamp01(_searched / _searchSeconds);
+
+        /// <summary>
+        /// Whether the ring saying "there is something in this one" is being drawn.
+        /// </summary>
+        /// <remarks>
+        /// A container is now a cupboard, a shelf or a workbench rather than one unmistakable
+        /// chest, which is what a looted building ought to look like — and which would leave the
+        /// player trying every piece of furniture in a castle. So the ones with something in
+        /// them are outlined, and emptying one takes its outline away: the room then reads as
+        /// finished from the doorway, without a word of interface.
+        /// </remarks>
+        public bool IsMarked => _marker != null && _marker.enabled;
 
         private void Awake() => _renderer = GetComponent<SpriteRenderer>();
 
@@ -101,6 +122,11 @@ namespace ZombieGame.Missions
             if (_emptiedSprite != null && _renderer is not null)
             {
                 _renderer.sprite = _emptiedSprite;
+            }
+
+            if (_marker != null)
+            {
+                _marker.enabled = false;
             }
 
             _bus?.Publish(new LootTakenEvent(transform.position, _contents, _ammo));

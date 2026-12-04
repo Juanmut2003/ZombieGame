@@ -1,11 +1,14 @@
 #nullable enable
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using ZombieGame.AI;
+using ZombieGame.Characters;
+using ZombieGame.Core.Rendering;
 using ZombieGame.Editor.Art;
 using ZombieGame.Editor.Content;
-using ZombieGame.Core.Rendering;
 using ZombieGame.Economy;
 using ZombieGame.Missions;
 using ZombieGame.Waves;
@@ -27,6 +30,7 @@ namespace ZombieGame.Editor.Scenes
         private const string DepotMissionPath = "Assets/_Project/Data/Missions/DepotRun.asset";
         private const string FarmMissionPath = "Assets/_Project/Data/Missions/FarmRun.asset";
         private const string TownMissionPath = "Assets/_Project/Data/Missions/TownRun.asset";
+        private const string CastleMissionPath = "Assets/_Project/Data/Missions/CastleRun.asset";
         private const string CrateSprite = "Assets/_Project/Art/Sprites/Items/placeholder_crate.png";
         private const string PadSprite = "Assets/_Project/Art/Sprites/FX/extraction_pad.png";
 
@@ -37,6 +41,7 @@ namespace ZombieGame.Editor.Scenes
             BuildTown();
             BuildDepot();
             BuildFarm();
+            BuildCastle();
         }
 
         /// <summary>(Re)builds the town, which is the zone a new player starts in.</summary>
@@ -44,11 +49,11 @@ namespace ZombieGame.Editor.Scenes
         public static void BuildTown() =>
             BuildZone(
                 ProjectScenes.MissionTown,
-                ZoneMaps.Town,
+                ZoneMaps.TownZone,
                 TownMissionPath,
                 "Town Run",
-                "Find ten supplies and leave through the park",
-                suppliesWanted: 10,
+                "Find forty supplies and leave through the park",
+                suppliesWanted: 40,
                 zombies: 26);
 
         /// <summary>(Re)builds the depot.</summary>
@@ -56,11 +61,11 @@ namespace ZombieGame.Editor.Scenes
         public static void BuildDepot() =>
             BuildZone(
                 ProjectScenes.MissionDepot,
-                ZoneMaps.Depot,
+                ZoneMaps.DepotZone,
                 DepotMissionPath,
                 "Depot Run",
                 "Strip the depot and get out through the yard",
-                suppliesWanted: 6,
+                suppliesWanted: 30,
                 zombies: 18);
 
         /// <summary>(Re)builds the farmstead: open ground with two buildings on it.</summary>
@@ -73,19 +78,38 @@ namespace ZombieGame.Editor.Scenes
         public static void BuildFarm() =>
             BuildZone(
                 ProjectScenes.MissionFarm,
-                ZoneMaps.Farm,
+                ZoneMaps.FarmZone,
                 FarmMissionPath,
                 "Farm Run",
                 "Strip the farmhouse and the barn, then leave by the north track",
-                suppliesWanted: 6,
+                suppliesWanted: 30,
                 zombies: 16);
+
+        /// <summary>
+        /// (Re)builds Schloss Schwanstein: a ruined castle on three floors, with a room list that
+        /// says what each room's containers hold.
+        /// </summary>
+        /// <remarks>
+        /// The first zone with floors. The squad starts on the road below the gatehouse, searches
+        /// the castle from the cellar to the throne room, and leaves by the east postern.
+        /// </remarks>
+        [MenuItem("ZombieGame/Scenes/Build Castle Mission")]
+        public static void BuildCastle() =>
+            BuildZone(
+                ProjectScenes.MissionCastle,
+                ZoneMaps.Castle,
+                CastleMissionPath,
+                "Schloss Schwanstein",
+                "Search the castle from the cellar to the throne room, then leave by the east postern",
+                suppliesWanted: 100,
+                zombies: 72);
 
         /// <summary>
         /// Assembles one mission zone: a drawn map, the shared systems, and what makes it a run.
         /// </summary>
         private static void BuildZone(
             string scenePath,
-            string[] drawing,
+            ZoneLayout layout,
             string missionPath,
             string missionName,
             string objective,
@@ -107,7 +131,7 @@ namespace ZombieGame.Editor.Scenes
                 ZoneSceneParts.CreateStandaloneBootstrap(scene);
                 ZoneSceneParts.CreateGlobalLight(scene);
 
-                ZoneMap map = ZoneSceneParts.PaintTiles(scene, drawing);
+                ZoneMap map = ZoneSceneParts.PaintFloors(scene, layout);
 
                 Transform? player = ZoneSceneParts.CreateActors(scene, map.PlayerStart);
                 Camera camera = CameraRigBuilder.Create(scene, player);
@@ -116,13 +140,36 @@ namespace ZombieGame.Editor.Scenes
 
                 // Scattered around the rooms the map marked, not evenly over the whole zone:
                 // zombies spread by the square would end up standing inside the walls.
-                ZoneSceneParts.CreateHorde(
+                // A zone with a place of its own for the director keeps the heat-spawns ring inside
+                // it: the middle of a castle map is a roof, and a zombie walked in at the rim of
+                // the default ring would be standing in a wall.
+                Vector3 hordeAt = Vector3.zero;
+                var hordeArea = new Vector2(10f, 8f);
+                if (layout.HasHordeSpot)
+                {
+                    Vector2 spot = map.Floors[layout.EntryFloor]
+                        .Centre(layout.HordeColumn, layout.HordeRow);
+                    hordeAt = new Vector3(spot.x, spot.y, 0f);
+                    hordeArea = new Vector2(layout.HordeAcross, layout.HordeDown);
+                }
+
+                ZombieDirector horde = ZoneSceneParts.CreateHorde(
                     scene,
                     player,
-                    Vector3.zero,
-                    new Vector2(10f, 8f),
+                    hordeAt,
+                    hordeArea,
                     mission.ZombiesOnStart,
-                    map.ZombieNests);
+                    map.ZombieNests,
+                    map.Bosses.Count > 0 ? layout.Boss : null);
+
+                if (map.Bosses.Count > 0 && layout.Boss is string crowned)
+                {
+                    ZoneSceneParts.CreateBosses(scene, horde, crowned, map.Bosses);
+                }
+
+                // After the horde, because the companion needs to be able to see it, and it is
+                // the only thing in the zone they are given a reference to.
+                ZoneSceneParts.CreateCompanion(scene, player, horde, map.PlayerStart);
 
                 ZoneHeat heat = ZoneSceneParts.CreateZoneHeat(scene, player);
 
@@ -135,7 +182,9 @@ namespace ZombieGame.Editor.Scenes
                 ZoneSceneParts.CreateSwingFlash(scene);
                 ZoneSceneParts.CreateHud(scene, camera, player);
 
-                CreateLoot(scene, map, mission);
+                CreateLoot(scene, map, mission, layout);
+                ZoneFurnishing.Dress(scene, map, layout);
+                CreateStairs(scene, map, player, camera);
                 ExtractionPoint extraction = CreateExtraction(scene, map.Extraction, player);
                 CreateMissionRunner(scene, mission, extraction, heat, player);
                 SceneBuilder.CreateObject(scene, "Mission End").AddComponent<MissionEndFlow>();
@@ -150,36 +199,72 @@ namespace ZombieGame.Editor.Scenes
         /// reach: a physics overlap around whoever is holding the button, rather than a list that
         /// something has to keep up to date.
         /// </remarks>
-        private static void CreateLoot(Scene scene, ZoneMap map, MissionDefinition mission)
+        private static void CreateLoot(
+            Scene scene, ZoneMap map, MissionDefinition mission, ZoneLayout layout)
         {
-            Sprite? crate = CainosArt.Chest() ?? AssetDatabase.LoadAssetAtPath<Sprite>(CrateSprite);
-            if (crate is null)
+            // A container in a room draws from that room's table, dealt round the room's own
+            // containers in the order the map lists them. One outside every room, and every
+            // container of a zone with no rooms, draws from the mission as it always did.
+            var tables = new Dictionary<string, LootTable?>();
+            var dealt = new Dictionary<string, int>();
+
+            Sprite? fallback = CainosArt.Chest() ?? AssetDatabase.LoadAssetAtPath<Sprite>(CrateSprite);
+            if (fallback is null && !RuinsArt.IsInstalled)
             {
                 Debug.LogWarning($"[Mission] no crate sprite at '{CrateSprite}'.");
             }
 
             for (int i = 0; i < map.Loot.Count; i++)
             {
+                // What is in it comes from the mission, not from the map and not from this
+                // builder: the same streets are worth running twice when the table changes.
+                string? roomName = i < map.LootRooms.Count ? map.LootRooms[i] : null;
+                ZoneRoom? room = roomName is null ? null : RoomNamed(layout, roomName);
+                string? tableId = room?.LootTable;
+
                 GameObject container = SceneBuilder.CreateObject(scene, $"Crate {i + 1}");
                 container.transform.position = new Vector3(map.Loot[i].x, map.Loot[i].y, 0f);
 
-                // The art hangs off a child: a chest is pivoted at its foot, the way a thing
+                // A cupboard in a kitchen and a weapon rack in the armoury, chosen from where it
+                // stands so that the zone is the same zone every time it is built.
+                int column = Mathf.RoundToInt(map.Loot[i].x);
+                int row = Mathf.RoundToInt(map.Loot[i].y);
+                string? piece = RuinsArt.IsInstalled
+                    ? RuinsArt.Variant(RuinsArt.LootFor(room?.Theme), column, row, 31)
+                    : null;
+                Sprite? drawing = piece is null ? fallback : RuinsArt.Named(piece) ?? fallback;
+
+                // The art hangs off a child: furniture is pivoted at its foot, the way a thing
                 // standing on a floor is, and the container itself has to stay on the cell the
                 // map put it on for the reach check to mean anything.
                 var art = new GameObject("Art", typeof(SpriteRenderer));
                 art.transform.SetParent(container.transform, worldPositionStays: false);
                 SpriteRenderer renderer = art.GetComponent<SpriteRenderer>();
-                renderer.sprite = crate;
+                renderer.sprite = drawing;
                 renderer.sortingOrder = SortingBands.ForGround(map.Loot[i].y);
 
-                // On the art, not the container: the chest is pivoted at its foot, and where it
-                // stands is what decides whether the player walks in front of it or behind it.
-                art.AddComponent<GroundSorting>();
-                if (crate is not null)
+                if (drawing is not null)
                 {
-                    float foot = crate.pivot.y / crate.pixelsPerUnit;
-                    float middle = crate.rect.height / crate.pixelsPerUnit / 2f;
+                    float foot = drawing.pivot.y / drawing.pixelsPerUnit;
+                    float middle = drawing.rect.height / drawing.pixelsPerUnit / 2f;
                     art.transform.localPosition = new Vector3(0f, foot - middle, 0f);
+                }
+
+                SpriteRenderer? marker = Outline(piece, art.transform, renderer);
+
+                // On the art, not the container: furniture is pivoted at its foot, and where it
+                // stands is what decides whether the player walks in front of it or behind it.
+                // The ring is sorted first and the furniture on top of it, so the green shows
+                // only where it sticks out past the piece.
+                GroundSorting sorting = art.AddComponent<GroundSorting>();
+                if (marker is not null)
+                {
+                    var serializedSorting = new SerializedObject(sorting);
+                    serializedSorting.FindProperty("_renderer").objectReferenceValue = marker;
+                    SerializedProperty layers = serializedSorting.FindProperty("_layers");
+                    layers.arraySize = 1;
+                    layers.GetArrayElementAtIndex(0).objectReferenceValue = renderer;
+                    serializedSorting.ApplyModifiedPropertiesWithoutUndo();
                 }
 
                 var reach = container.AddComponent<CircleCollider2D>();
@@ -187,11 +272,38 @@ namespace ZombieGame.Editor.Scenes
                 reach.radius = 0.5f;
 
                 LootContainer held = container.AddComponent<LootContainer>();
+                if (marker is not null)
+                {
+                    var serializedMarker = new SerializedObject(held);
+                    serializedMarker.FindProperty("_marker").objectReferenceValue = marker;
+                    serializedMarker.ApplyModifiedPropertiesWithoutUndo();
+                }
 
-                // What is in it comes from the mission, not from the map and not from this
-                // builder: the same streets are worth running twice when the table changes.
-                ResourceAmount[] contents = mission.LootFor(i);
+                ResourceAmount[] contents;
+                int ammo = 0;
+                if (tableId is not null)
+                {
+                    if (!tables.TryGetValue(tableId, out LootTable? table))
+                    {
+                        table = LootTables.Require(tableId);
+                        tables[tableId] = table;
+                    }
+
+                    dealt.TryGetValue(roomName!, out int already);
+                    dealt[roomName!] = already + 1;
+
+                    LootRoll roll = table != null ? table.RollFor(already) : default;
+                    contents = roll.Contents;
+                    ammo = roll.Ammo;
+                }
+                else
+                {
+                    contents = mission.LootFor(i);
+                    ammo = mission.AmmoFor(i);
+                }
+
                 var serializedHeld = new SerializedObject(held);
+                serializedHeld.FindProperty("_ammo").intValue = ammo;
                 SerializedProperty inside = serializedHeld.FindProperty("_contents");
                 inside.arraySize = contents.Length;
                 for (int line = 0; line < contents.Length; line++)
@@ -204,9 +316,81 @@ namespace ZombieGame.Editor.Scenes
                 serializedHeld.ApplyModifiedPropertiesWithoutUndo();
                 // Named after what is in it, so a zone can be checked by reading the hierarchy
                 // rather than by clicking twenty crates.
+                string prefix = roomName is null ? string.Empty : $"{roomName}: ";
                 container.name = contents.Length == 0
-                    ? $"Empty Crate {i + 1}"
-                    : $"{ResourceNames.Long(contents[0].Kind)} {i + 1}";
+                    ? $"{prefix}Empty Crate {i + 1}"
+                    : $"{prefix}{ResourceNames.Long(contents[0].Kind)} {i + 1}";
+            }
+        }
+
+        /// <summary>
+        /// Draws the light-green ring that says a piece of furniture is worth searching.
+        /// </summary>
+        /// <remarks>
+        /// A sprite rather than a shader: the ring is cut beside its piece, two pixels of flat
+        /// colour hugging the silhouette, so it is exactly the shape of the thing it is marking
+        /// and costs the zone nothing at all to draw. It sits one order behind the furniture and
+        /// two pixels lower, which is where the bigger sprite's foot lands once both are
+        /// pivoted at the bottom.
+        /// </remarks>
+        private static SpriteRenderer? Outline(
+            string? piece, Transform art, SpriteRenderer renderer)
+        {
+            Sprite? ring = piece is null ? null : RuinsArt.OutlineOf(piece);
+            if (ring is null || renderer.sprite == null)
+            {
+                return null;
+            }
+
+            var marked = new GameObject("Worth searching", typeof(SpriteRenderer));
+            marked.transform.SetParent(art, worldPositionStays: false);
+
+            SpriteRenderer outline = marked.GetComponent<SpriteRenderer>();
+            outline.sprite = ring;
+            outline.sortingLayerID = renderer.sortingLayerID;
+            outline.sortingOrder = renderer.sortingOrder;
+            renderer.sortingOrder++;
+
+            float grown = (ring.rect.height - renderer.sprite.rect.height) / ring.pixelsPerUnit;
+            marked.transform.localPosition = new Vector3(0f, -grown * 0.5f, 0f);
+            return outline;
+        }
+
+        private static ZoneRoom? RoomNamed(ZoneLayout layout, string name)
+        {
+            foreach (ZoneRoom room in layout.Rooms)
+            {
+                if (room.Name == name)
+                {
+                    return room;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Puts a staircase on every cell of the map that is one, each knowing where it puts the
+        /// squad down and what the camera is held inside once it is there.
+        /// </summary>
+        private static void CreateStairs(Scene scene, ZoneMap map, Transform? squad, Camera camera)
+        {
+            CameraFollow? follow = camera.GetComponent<CameraFollow>();
+            for (int i = 0; i < map.Stairs.Count; i++)
+            {
+                StairSpot spot = map.Stairs[i];
+                string direction = spot.TargetFloor > spot.Floor ? "up" : "down";
+                GameObject stairs = SceneBuilder.CreateObject(
+                    scene, $"Stairs {direction} {i + 1} ({map.Floors[spot.Floor].Name})");
+                stairs.transform.position = new Vector3(spot.At.x, spot.At.y, 0f);
+
+                StairPoint point = stairs.AddComponent<StairPoint>();
+                var serialized = new SerializedObject(point);
+                serialized.FindProperty("_squad").objectReferenceValue = squad;
+                serialized.FindProperty("_landing").vector2Value = spot.Landing;
+                serialized.FindProperty("_camera").objectReferenceValue = follow;
+                serialized.FindProperty("_arrivalGround").rectValue = spot.TargetGround;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
             }
         }
 
@@ -255,6 +439,16 @@ namespace ZombieGame.Editor.Scenes
             // thing the runner is watching.
             serialized.FindProperty("_squadTransform").objectReferenceValue = squad;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            // The pouch needs the run, and only this method has both. Medicine found in the zone
+            // is carried loot, so using a dose has to come off what the run is taking home.
+            PlayerMedkit? medkit = squad == null ? null : squad.GetComponent<PlayerMedkit>();
+            if (medkit != null)
+            {
+                var serializedMedkit = new SerializedObject(medkit);
+                serializedMedkit.FindProperty("_runner").objectReferenceValue = runner;
+                serializedMedkit.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
 
         /// <summary>

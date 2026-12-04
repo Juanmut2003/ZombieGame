@@ -285,6 +285,140 @@ namespace ZombieGame.Editor.Art
         internal static Tile[] Fence() =>
             Set(Tiles, Tile.ColliderType.Grid, "fence", "fence_low");
 
+        // The castle. None of it has art of its own yet: every piece is a drawing the town already
+        // has, tinted. That keeps the zone buildable today and makes each piece a one-line swap
+        // when real art arrives — drop the PNG in and point the name at it.
+        private static readonly Color StoneTint = new(0.78f, 0.8f, 0.86f, 1f);
+        private static readonly Color CheckerLight = new(0.88f, 0.86f, 0.8f, 1f);
+        private static readonly Color CheckerDark = new(0.5f, 0.5f, 0.56f, 1f);
+        private static readonly Color CarpetTint = new(0.7f, 0.14f, 0.16f, 1f);
+        private static readonly Color StairsUpTint = new(1f, 0.96f, 0.84f, 1f);
+        private static readonly Color StairsDownTint = new(0.58f, 0.6f, 0.74f, 1f);
+        private static readonly Color FountainTint = new(0.6f, 0.74f, 0.92f, 1f);
+        private static readonly Color VoidTint = new(0.07f, 0.07f, 0.09f, 1f);
+
+        /// <summary>The front of a castle wall: the brick front in grey stone. Tinted placeholder.</summary>
+        internal static Tile[] StoneFacade() =>
+            TintedSet(
+                Tiles,
+                Tile.ColliderType.Grid,
+                StoneTint,
+                "stone",
+                "facade_brick_window_a",
+                "facade_brick_window_b",
+                "facade_brick_window_a",
+                "facade_brick_window_b",
+                "facade_brick_cracked",
+                "facade_brick_ivy");
+
+        /// <summary>The post where a stone front ends, drawn facing right. Tinted placeholder.</summary>
+        internal static Tile[] StoneCorner() =>
+            TintedSet(Tiles, Tile.ColliderType.Grid, StoneTint, "stone", "facade_brick_corner");
+
+        /// <summary>The same post for the other end of the run.</summary>
+        internal static Tile[] StoneCornerFlipped()
+        {
+            Tile? tile = Tinted(
+                Tiles,
+                "facade_brick_corner",
+                "town_stone_facade_brick_corner_flipped",
+                Tile.ColliderType.Grid,
+                StoneTint,
+                mirrored: true);
+            return tile is null ? System.Array.Empty<Tile>() : new[] { tile };
+        }
+
+        /// <summary>
+        /// The indoor floor of a castle: two tiles, light and dark, laid as a chequerboard by
+        /// the cell's column and row. Tinted placeholder from the town's gravel.
+        /// </summary>
+        internal static Tile[] CheckerFloor()
+        {
+            Tile? light = Tinted(
+                Tiles, "gravel", "town_checker_light", Tile.ColliderType.None, CheckerLight);
+            Tile? dark = Tinted(
+                Tiles, "gravel", "town_checker_dark", Tile.ColliderType.None, CheckerDark);
+            return light is null || dark is null
+                ? System.Array.Empty<Tile>()
+                : new[] { light, dark };
+        }
+
+        /// <summary>A carpet. Tinted placeholder from the town's gravel.</summary>
+        internal static Tile[] Carpet() =>
+            TintedSet(Tiles, Tile.ColliderType.None, CarpetTint, "carpet", "gravel");
+
+        /// <summary>Stairs going up. Tinted placeholder from the steps outside a door.</summary>
+        internal static Tile[] StairsUp() =>
+            TintedSet(Tiles, Tile.ColliderType.None, StairsUpTint, "stairs_up", "steps");
+
+        /// <summary>Stairs going down, a shade darker than the way up.</summary>
+        internal static Tile[] StairsDown() =>
+            TintedSet(Tiles, Tile.ColliderType.None, StairsDownTint, "stairs_down", "steps");
+
+        /// <summary>A fountain: stops people. Tinted placeholder from the wheelie bins.</summary>
+        internal static Tile[] Fountain() =>
+            TintedSet(Props, Tile.ColliderType.Grid, FountainTint, "fountain", "bins");
+
+        /// <summary>What lies outside the footprint of an upper floor: nothing, drawn dark.</summary>
+        internal static Tile? Void() =>
+            Tinted(Tiles, "gravel", "town_void", Tile.ColliderType.None, VoidTint);
+
+        private static Tile[] TintedSet(
+            string folder,
+            Tile.ColliderType colliderType,
+            Color tint,
+            string family,
+            params string[] names)
+        {
+            var made = new Dictionary<string, Tile>();
+            var built = new List<Tile>(names.Length);
+
+            foreach (string name in names)
+            {
+                if (!made.TryGetValue(name, out Tile tile))
+                {
+                    Tile? created = Tinted(
+                        folder, name, $"town_{family}_{name}", colliderType, tint);
+                    if (created is null)
+                    {
+                        continue;
+                    }
+
+                    tile = created;
+                    made[name] = tile;
+                }
+
+                built.Add(tile);
+            }
+
+            return built.ToArray();
+        }
+
+        private static Tile? Tinted(
+            string folder,
+            string spriteName,
+            string assetName,
+            Tile.ColliderType colliderType,
+            Color tint,
+            bool mirrored = false)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{folder}/town_{spriteName}.png");
+            if (sprite is null)
+            {
+                return null;
+            }
+
+            return TileAssetFactory.GetOrCreate(
+                sprite,
+                assetName,
+                colliderType,
+                tint,
+                Matrix4x4.TRS(
+                    Centred(sprite),
+                    Quaternion.identity,
+                    mirrored ? new Vector3(-1f, 1f, 1f) : Vector3.one));
+        }
+
         /// <summary>
         /// Builds a set of tiles from sprite names. A name repeated appears in the set more than
         /// once — which is how a tile is made commoner than its neighbours — but is only ever
