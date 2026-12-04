@@ -7,6 +7,7 @@
         "Unity.InputSystem",
         "ZombieGame.Waves",
         "ZombieGame.Missions",
+        "ZombieGame.Economy",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

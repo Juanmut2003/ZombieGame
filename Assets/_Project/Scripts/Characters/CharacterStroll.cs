@@ -42,6 +42,7 @@ namespace ZombieGame.Characters
         private float _patienceSeconds;
         private float _arriveDistance;
         private float _speedFactor;
+        private float _workSpeedFactor;
 
         /// <summary>The ground they keep to.</summary>
         public Rect Area => _area;
@@ -151,6 +152,7 @@ namespace ZombieGame.Characters
             _patienceSeconds = _balance.StrollPatienceSeconds;
             _arriveDistance = _balance.StrollArriveDistance;
             _speedFactor = _balance.StrollSpeedFactor;
+            _workSpeedFactor = _balance.ToWorkSpeedFactor;
 
             // Part way through a pause rather than at the start of one, so that two survivors
             // added at the same moment do not set off and stop in step like a chorus line.
@@ -184,7 +186,14 @@ namespace ZombieGame.Characters
 
             _walkingFor += Time.fixedDeltaTime;
             Vector2 here = transform.position;
-            Vector2 move = StrollMath.Toward(here, _spot, _arriveDistance, _speedFactor);
+
+            // Somebody with a job walks like they have somewhere to be. Pottering about is the
+            // slow one, and the two were the same number for a long time: a survivor sent to a
+            // tower dawdled across the whole plot at not quite half speed.
+            bool onTheWay = _legs > 0;
+            Vector2 move = StrollMath.Toward(
+                here, _spot, _arriveDistance, onTheWay ? _workSpeedFactor : _speedFactor);
+
             bool arrived = move == Vector2.zero;
 
             // Arrived, or leaning on something. Giving up matters as much as arriving: a survivor
@@ -192,18 +201,27 @@ namespace ZombieGame.Characters
             // rest of the run.
             if (arrived || _walkingFor >= _patienceSeconds)
             {
-                _movement.Steer(Vector2.zero);
-                _standingFor = _pauseSeconds;
-
                 if (_legs > 0)
                 {
+                    // No pause between the legs of a route. The corners of a route are not
+                    // places anybody meant to go, and standing two and a half seconds at each
+                    // of them turned one walk across the plot into a stop-start crawl. Only a
+                    // leg they gave up on is worth a breath before trying again.
+                    bool lastOne = _onLeg + 1 >= _legs;
                     NextLeg(arrived);
-                }
-                else
-                {
-                    PickASpot();
+
+                    if (!arrived || lastOne)
+                    {
+                        _movement.Steer(Vector2.zero);
+                        _standingFor = _pauseSeconds;
+                    }
+
+                    return;
                 }
 
+                _movement.Steer(Vector2.zero);
+                _standingFor = _pauseSeconds;
+                PickASpot();
                 return;
             }
 

@@ -47,6 +47,8 @@ namespace ZombieGame.Economy
                 Stockpile.Set(ResourceKind.Food, _balance.StartingFood);
                 Stockpile.Set(ResourceKind.Water, _balance.StartingWater);
                 Stockpile.Set(ResourceKind.Fuel, _balance.StartingFuel);
+                Stockpile.Set(ResourceKind.Medicine, _balance.StartingMedicine);
+            Stockpile.Set(ResourceKind.Rounds, _balance.StartingRounds);
                 run?.Open();
             }
 
@@ -57,8 +59,17 @@ namespace ZombieGame.Economy
 
         private void OnDestroy()
         {
-            // The stores belong to this scene for now. When a run spans the base and a mission
-            // they will have to outlive both, and that is the save system's business.
+            // The stores outlive this scene whenever a run holds them, and the squad spends
+            // fuel somewhere the base is not: on the map. Taking them out of the locator here is
+            // what left DRIVE OUT greyed out at every place in Europe, under a panel reading
+            // IN THE YARD 0 — the ledger still had the fuel, and nothing could find it.
+            // A base opened on its own made its own stores, and those do go with the scene.
+            if (GameServices.TryGet(out ColonyLedger? run) && run is not null
+                && ReferenceEquals(run.Stores, Stockpile))
+            {
+                return;
+            }
+
             GameServices.Unregister<Stockpile>();
         }
     }

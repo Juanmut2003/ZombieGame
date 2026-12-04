@@ -13,6 +13,10 @@ MonoBehaviour:
   m_Name: BalanceConfig
   m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Config.BalanceConfig
   _secondsPerDay: 1440
+  _startingMaterials: 200
+  _startingFood: 60
+  _startingWater: 60
+  _startingFuel: 30
   _dayStartNormalized: 0.25
   _walkSpeed: 3.5
   _sprintMultiplier: 1.8

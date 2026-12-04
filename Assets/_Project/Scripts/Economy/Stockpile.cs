@@ -23,7 +23,7 @@ namespace ZombieGame.Economy
         /// How many kinds there are. Checked against the enum by a test, so that adding a fifth
         /// store and forgetting this cannot quietly make the last one unaffordable.
         /// </summary>
-        public const int Kinds = 4;
+        public const int Kinds = 6;
 
         private readonly Dictionary<ResourceKind, int> _held = new();
 

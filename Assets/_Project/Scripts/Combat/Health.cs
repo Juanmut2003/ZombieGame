@@ -174,5 +174,18 @@ namespace ZombieGame.Combat
         /// for reviving someone in play.
         /// </summary>
         public void ResetToFull() => Current = Maximum;
+
+        /// <summary>
+        /// Starts them off already hurt, without a blow and without raising anything.
+        /// </summary>
+        /// <remarks>
+        /// For the MC walking into a zone with a wound from the last one (PROJECT.md §4.3).
+        /// Never below a sliver: somebody who came home on their last legs goes out on their
+        /// last legs, and whether to go at all is the player's decision rather than the save
+        /// file's. Silent, because nobody has been hit — this is the state the run begins in,
+        /// and a damage event here would have the HUD flash red at a character standing still.
+        /// </remarks>
+        public void StartAt(float current) =>
+            Current = Math.Max(0.01f * Maximum, Math.Min(Maximum, current));
     }
 }

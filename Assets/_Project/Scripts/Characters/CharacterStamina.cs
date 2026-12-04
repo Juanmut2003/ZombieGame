@@ -64,7 +64,11 @@ namespace ZombieGame.Characters
 
             // The character the player steers is the one with an input reader on it. Deriving it
             // beats a "this is the hero" checkbox that can be ticked on two objects at once.
-            _isPlayer = GetComponent<PlayerInputReader>() is not null;
+            // The companion has a reader too — its AI drives the character stack through the
+            // same override the keys use (PROJECT.md §9) — so it is ruled out by name, or its
+            // sprinting would drain the bar the player is watching.
+            _isPlayer = GetComponent<PlayerInputReader>() is not null
+                && GetComponent<CompanionPresence>() is null;
 
             GameServices.TryGet(out _bus);
         }

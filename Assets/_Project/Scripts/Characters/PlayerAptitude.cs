@@ -24,7 +24,12 @@ namespace ZombieGame.Characters
         /// <summary>What this character is worth, or ordinary if it is not the player's.</summary>
         public static Aptitude For(GameObject? owner)
         {
-            if (owner == null || owner.GetComponent<PlayerInputReader>() is null)
+            // The companion carries a reader as well, because its AI drives the character stack
+            // through the same override the keys use (PROJECT.md §9). They are somebody else,
+            // so they do not get the figure the player built for themselves.
+            if (owner == null
+                || owner.GetComponent<PlayerInputReader>() is null
+                || owner.GetComponent<CompanionPresence>() is not null)
             {
                 return Aptitude.Ordinary;
             }

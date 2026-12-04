@@ -189,18 +189,27 @@ namespace ZombieGame.Base
             Colony.SendHomeFromRubble();
 
             Stockpile stores = _stores ?? new Stockpile();
+
+            // The wound comes from the run rather than from anything in this scene: it is the
+            // one thing about the MC that outlives the plot being rebuilt (PROJECT.md §4.3),
+            // and a day at the base is where it is mended.
+            ColonyRun? run = ColonyRuns.Current;
+
             LastReport = ColonyDay.Resolve(
                 Colony,
                 _siteView.Site,
                 stores,
                 _balance!.FoodPerPersonPerDay,
-                _balance.WaterPerPersonPerDay);
+                _balance.WaterPerPersonPerDay,
+                run?.Wound,
+                _balance.RestHealPerDay,
+                _balance.TreatedHealPerDay,
+                _balance.MedicinePerTreatment);
 
             DaysLived++;
 
             // The run counts days too, and it is the one that survives a raid. Told here rather
             // than left to work it out, so that there is exactly one place a day is counted.
-            ColonyRun? run = ColonyRuns.Current;
             if (run is not null)
             {
                 run.DayPassed();

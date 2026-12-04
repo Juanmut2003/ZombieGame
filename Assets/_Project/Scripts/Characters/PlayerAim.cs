@@ -34,6 +34,7 @@ namespace ZombieGame.Characters
         private float _stickDeadzone = 0.25f;
 
         private Vector2 _last = Vector2.down;
+        private bool _pointed;
 
         /// <summary>
         /// Where the player is pointing, as a direction. Never zero.
@@ -55,11 +56,35 @@ namespace ZombieGame.Characters
 
         private void Awake()
         {
-            if (_camera is null)
+            if (_camera is null && !_pointed)
             {
                 Debug.LogWarning($"[Aim] {name} has no camera; it will aim where it walks.");
             }
         }
+
+        /// <summary>
+        /// Points the character a given way in the world, until told otherwise.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §9. For a companion, whose AI knows where the thing it wants to shoot is
+        /// standing and has no pointer and no camera to measure one from. Separate from the
+        /// reader's own screen-space override, because a point on the screen is the wrong shape
+        /// of answer for anything that is not a person holding a mouse: off camera it is
+        /// meaningless, and the companion is sometimes a room away.
+        /// </remarks>
+        public void SetDirectionOverride(Vector2 direction)
+        {
+            if (direction.sqrMagnitude <= 0.000001f)
+            {
+                return;
+            }
+
+            _pointed = true;
+            _last = direction.normalized;
+        }
+
+        /// <summary>Hands aiming back to the devices.</summary>
+        public void ClearDirectionOverride() => _pointed = false;
 
         /// <summary>
         /// Works out where the player is pointing, preferring the stick while it is pushed.
@@ -72,6 +97,13 @@ namespace ZombieGame.Characters
         /// </remarks>
         private Vector2 Resolve()
         {
+            // Before the devices are even looked at: a companion has no devices, and reading the
+            // idle ones would drag them round to wherever the player's pointer is resting.
+            if (_pointed)
+            {
+                return _last;
+            }
+
             if (_input is null)
             {
                 return _last;

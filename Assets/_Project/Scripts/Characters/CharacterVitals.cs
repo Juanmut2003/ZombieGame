@@ -50,7 +50,12 @@ namespace ZombieGame.Characters
 
             // The character the player steers is the one with an input reader on it, the same way
             // stamina decides it. A "this is the hero" checkbox can be ticked on two objects.
-            _isPlayer = GetComponent<PlayerInputReader>() is not null;
+            // The companion carries a reader too, because its AI drives the character stack
+            // through the same override the keys use (PROJECT.md §9) — so the reader alone no
+            // longer tells the two apart, and a companion taking a bite would otherwise empty
+            // the player's own health bar.
+            _isPlayer = GetComponent<PlayerInputReader>() is not null
+                && GetComponent<CompanionPresence>() is null;
             _health = new Health(_balance.SurvivorHealth, ActorIds.Next());
         }
 
@@ -89,8 +94,46 @@ namespace ZombieGame.Characters
             return applied;
         }
 
+        /// <summary>Full health, for working out what a wound costs.</summary>
+        public float Maximum => _health.Maximum;
+
+        /// <summary>How much health is missing. Zero while they are whole.</summary>
+        public float Missing => _health.Maximum - _health.Current;
+
         /// <summary>Back to full, for a fresh run.</summary>
         public void ResetToFull() => _health.ResetToFull();
+
+        /// <summary>
+        /// Walks them into the zone already hurt, by the wound they came home with.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §4.3. Called once as the run begins, by whoever knows what the squad took
+        /// out of the yard; nothing is announced as damage, because nobody has been hit — but
+        /// the bar is told, so the player sees what they are starting with.
+        /// </remarks>
+        public void StartHurtBy(float missing)
+        {
+            if (missing <= 0f)
+            {
+                return;
+            }
+
+            _health.StartAt(_health.Maximum - missing);
+            Announce();
+        }
+
+        /// <summary>Mends some of it, and tells the bar.</summary>
+        /// <returns>How much was actually mended.</returns>
+        public float Heal(float amount)
+        {
+            float healed = _health.Heal(amount);
+            if (healed > 0f)
+            {
+                Announce();
+            }
+
+            return healed;
+        }
 
         /// <summary>
         /// Brings them round badly hurt, and tells the HUD so the bar is not left empty.

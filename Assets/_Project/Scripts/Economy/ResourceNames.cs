@@ -5,7 +5,7 @@ using System.Text;
 namespace ZombieGame.Economy
 {
     /// <summary>
-    /// What the four stores are called on screen.
+    /// What the six stores are called on screen.
     /// </summary>
     /// <remarks>
     /// One copy, because the player reads these words in four places — the stores readout, a
@@ -21,7 +21,9 @@ namespace ZombieGame.Economy
             ResourceKind.Materials => "MAT",
             ResourceKind.Food => "FOOD",
             ResourceKind.Water => "WATER",
-            _ => "FUEL",
+            ResourceKind.Fuel => "FUEL",
+            ResourceKind.Medicine => "MEDS",
+            _ => "ROUNDS",
         };
 
         /// <summary>The word the stores readout uses.</summary>
@@ -30,7 +32,9 @@ namespace ZombieGame.Economy
             ResourceKind.Materials => "SALVAGE",
             ResourceKind.Food => "FOOD",
             ResourceKind.Water => "WATER",
-            _ => "FUEL",
+            ResourceKind.Fuel => "FUEL",
+            ResourceKind.Medicine => "MEDICINE",
+            _ => "ROUNDS",
         };
 
         /// <summary>

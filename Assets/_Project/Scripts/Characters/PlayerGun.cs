@@ -3,6 +3,8 @@ using UnityEngine;
 using ZombieGame.Combat;
 using ZombieGame.Core;
 using ZombieGame.Core.Events;
+using ZombieGame.Economy;
+using ZombieGame.Missions;
 using ZombieGame.Waves;
 
 namespace ZombieGame.Characters
@@ -21,6 +23,16 @@ namespace ZombieGame.Characters
     [RequireComponent(typeof(CharacterFacing))]
     public sealed class PlayerGun : MonoBehaviour
     {
+        /// <summary>Whose ammunition a gun is spending.</summary>
+        public enum Pockets
+        {
+            /// <summary>The player's own. One per zone.</summary>
+            TheMC = 0,
+
+            /// <summary>The survivor who came along (PROJECT.md §9).</summary>
+            TheCompanion = 1,
+        }
+
         [Tooltip("What is on the belt. The slot in hand decides whether this fires at all.")]
         [SerializeField]
         private Loadout? _loadout;
@@ -37,10 +49,18 @@ namespace ZombieGame.Characters
         [SerializeField]
         private PlayerInputReader? _input;
 
-        [Tooltip("How many rounds are in the pockets at the start of a zone.")]
+        [Tooltip(
+            "Rounds in the pockets in a zone nobody was sent to: opened from the menu or in "
+            + "the editor. A zone reached from the base uses what the yard packed instead.")]
         [SerializeField]
         [Min(0)]
         private int _startingReserve = 48;
+
+        [Tooltip(
+            "Whose pockets these are. The companion carries their own share, counted apart "
+            + "from the MC's, because the yard packed one for each of them.")]
+        [SerializeField]
+        private Pockets _pockets = Pockets.TheMC;
 
         [Tooltip("How far in front of the character a round starts, so it clears their own body.")]
         [SerializeField]
@@ -56,6 +76,7 @@ namespace ZombieGame.Characters
         private int _actorId;
         private float _untilNextShot;
         private float _reloadRemaining;
+        private SquadKit? _kit;
 
         /// <summary>
         /// The firearm in hand, or null when the slot in hand is something else.
@@ -89,7 +110,81 @@ namespace ZombieGame.Characters
             RebuildMagazineIfNeeded();
         }
 
-        private void Start() => GameServices.TryGet(out _bus);
+        /// <summary>
+        /// Takes what the yard packed, and starts listening for what is lying about in the zone.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §4.3. Found rounds used to be published and then dropped: the container
+        /// said how many were in it and nothing in the game was listening, so every box of
+        /// ammunition in every armoury did nothing at all.
+        /// The pockets are read in Start rather than Awake because the trip is a service and
+        /// the bootstrap registers it in its own Awake.
+        /// </remarks>
+        private void Start()
+        {
+            GameServices.TryGet(out _bus);
+            GameServices.TryGet(out _kit);
+
+            if (GameServices.TryGet(out RaidTrip? trip) && trip is not null && trip.IsOut)
+            {
+                // Everything this person has, magazine included: a colony that could only spare
+                // four rounds sends somebody out with four, not four plus a full magazine.
+                // Each gun takes its own share — the MC's and the companion's were packed and
+                // paid for separately, so one of them emptying its pockets leaves the other's
+                // alone (PROJECT.md §9).
+                int packed = _pockets == Pockets.TheCompanion
+                    ? trip.Companion.Rounds
+                    : trip.Rounds;
+
+                _magazine = new Magazine(_magazine.Capacity, 0, packed);
+                _magazine.Reload();
+            }
+
+            // Only the MC. The companion hears the same event on the same bus, and two guns
+            // taking one box out of one cupboard would hand the zone twice the ammunition it
+            // holds. The MC is the one doing the searching, so the MC gets what is found.
+            if (_pockets == Pockets.TheMC)
+            {
+                _bus?.Subscribe<LootTakenEvent>(OnLootTaken);
+            }
+
+            NoteRounds();
+            Announce();
+        }
+
+        private void OnDestroy() => _bus?.Unsubscribe<LootTakenEvent>(OnLootTaken);
+
+        /// <summary>Rounds found in a container go straight into the pockets.</summary>
+        private void OnLootTaken(LootTakenEvent loot)
+        {
+            if (loot.Ammo <= 0)
+            {
+                return;
+            }
+
+            _magazine.AddReserve(loot.Ammo);
+            NoteRounds();
+            Announce();
+        }
+
+        /// <summary>Everything in hand and in the pockets, which is what comes home.</summary>
+        private void NoteRounds()
+        {
+            if (_kit is null)
+            {
+                return;
+            }
+
+            int carried = _magazine.Loaded + _magazine.Reserve;
+            if (_pockets == Pockets.TheCompanion)
+            {
+                _kit.NoteCompanionRounds(carried);
+            }
+            else
+            {
+                _kit.NoteRounds(carried);
+            }
+        }
 
         /// <summary>
         /// Gives a newly drawn gun its own magazine, keeping the rounds in the pockets.
@@ -99,6 +194,11 @@ namespace ZombieGame.Characters
         /// twelve-round count over to something that holds six. The reserve stays, because
         /// pockets belong to the character rather than to the gun — ammunition types will split
         /// it up properly once there is more than one calibre in the game.
+        /// Nothing is created here. Drawing a gun used to hand out a full magazine on top of
+        /// whatever was in the pockets, which was harmless while rounds were free and is a
+        /// money printer now that they are the sixth store: switch to the bat and back and the
+        /// zone pays for it. So what is in hand goes back in the pockets first, and the new gun
+        /// is loaded out of that one pool.
         /// </remarks>
         private void RebuildMagazineIfNeeded()
         {
@@ -108,12 +208,24 @@ namespace ZombieGame.Characters
                 return;
             }
 
-            int reserve = _magazine?.Reserve ?? _startingReserve;
             int capacity = weapon is not null ? weapon.MagazineSize : 1;
-
             _magazineFor = weapon;
-            _magazine = new Magazine(capacity, capacity, reserve);
             _reloadRemaining = 0f;
+
+            if (_magazine is null)
+            {
+                // The first gun of a zone nobody was sent to. A zone reached from the base
+                // overwrites this in Start with what the yard could spare.
+                _magazine = new Magazine(capacity, capacity, _startingReserve);
+                Announce();
+                return;
+            }
+
+            int pool = _magazine.Loaded + _magazine.Reserve;
+            int loaded = Mathf.Min(capacity, pool);
+
+            _magazine = new Magazine(capacity, loaded, pool - loaded);
+            NoteRounds();
             Announce();
         }
 
@@ -235,8 +347,18 @@ namespace ZombieGame.Characters
             return (Vector2)(Quaternion.Euler(0f, 0f, offset) * straight);
         }
 
-        private void Announce() =>
+        private void Announce()
+        {
+            NoteRounds();
+
+            // The HUD's ammunition readout is the player's own gun. The companion's gun lives on
+            // the same bus and announcing from both would leave the corner of the screen
+            // flickering between two counts, neither of them the one the player is holding.
             _bus?.Publish(new AmmoChangedEvent(
-                _magazine.Loaded, _magazine.Reserve, IsReloading, isPlayer: true));
+                _magazine.Loaded,
+                _magazine.Reserve,
+                IsReloading,
+                isPlayer: _pockets == Pockets.TheMC));
+        }
     }
 }

@@ -42,14 +42,68 @@ namespace ZombieGame.Economy
         /// <summary>The zone's name, for the line the base shows on the way in.</summary>
         public string ZoneName { get; private set; } = string.Empty;
 
+        /// <summary>
+        /// Medkits in the squad's hands: what was packed on the way out, what is left on the
+        /// way in.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §4.3. Carried rather than looked up, because a zone must not know what a
+        /// colony is — the same reason the haul is carried. What goes out is paid for at the
+        /// yard; what comes back is whatever the run did not need.
+        /// </remarks>
+        public int Medkits { get; private set; }
+
+        /// <summary>
+        /// How much of the MC's health is missing: on the way out, and again on the way in.
+        /// </summary>
+        /// <remarks>
+        /// Missing rather than left, the same way <c>Wound</c> keeps it, so that a zone opened
+        /// on its own starts a whole character instead of a dead one.
+        /// </remarks>
+        public float Hurt { get; private set; }
+
+        /// <summary>
+        /// Rounds in the squad's pockets: packed on the way out, left over on the way in.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §4.3. Kit, not haul, which is why it rides here beside the medkits
+        /// rather than in <see cref="Haul"/>: a box of ammunition does not help a run that was
+        /// sent for forty supplies, it only lets the player keep shooting.
+        /// </remarks>
+        public int Rounds { get; private set; }
+
+        /// <summary>
+        /// The survivor who came along, and what the zone has to say about them.
+        /// </summary>
+        /// <remarks>
+        /// PROJECT.md §9. Default — <see cref="CompanionTrip.Exists"/> false — for a run the MC
+        /// made alone, which is still every run the player does not deliberately bring somebody
+        /// on. Medicine is not split here because the bag is the squad's, not a person's.
+        /// </remarks>
+        public CompanionTrip Companion { get; private set; }
+
         /// <summary>Sends the squad out, and says where they are coming back to.</summary>
-        public void Leave(string homeScene)
+        /// <param name="homeScene">The scene to come back to.</param>
+        /// <param name="medkits">How many medkits were packed at the yard.</param>
+        /// <param name="hurt">How much health the MC is already missing.</param>
+        /// <param name="rounds">How much ammunition was packed at the yard.</param>
+        /// <param name="companion">Who came along, or default when the MC went alone.</param>
+        public void Leave(
+            string homeScene,
+            int medkits = 0,
+            float hurt = 0f,
+            int rounds = 0,
+            CompanionTrip companion = default)
         {
             IsOut = true;
             HomeScene = homeScene;
             HasReport = false;
             Hauled = 0;
             ZoneName = string.Empty;
+            Medkits = medkits < 0 ? 0 : medkits;
+            Hurt = hurt < 0f ? 0f : hurt;
+            Rounds = rounds < 0 ? 0 : rounds;
+            Companion = companion;
             _haul.Clear();
         }
 
@@ -60,7 +114,33 @@ namespace ZombieGame.Economy
         /// Ignored when nobody is out: a mission zone played on its own, from the menu or in the
         /// editor, ends the same way and must not post a haul to a colony that never sent it.
         /// </remarks>
-        public void Report(string zoneName, IReadOnlyList<ResourceAmount>? haul)
+        /// <param name="zoneName">What the zone was called, for the line on the way in.</param>
+        /// <param name="haul">What was banked.</param>
+        /// <param name="medkitsLeft">
+        /// Medkits still in the squad's hands. A run that ended badly reports none, the same
+        /// rule the haul follows: what was taken out and not used is lost with everything else.
+        /// </param>
+        /// <param name="hurt">How much health the MC is missing as they get in the vehicle.</param>
+        /// <param name="roundsLeft">
+        /// Ammunition still in the pockets, which follows the same rule as the medkits: a run
+        /// that ended badly reports none.
+        /// </param>
+        /// <param name="companionRoundsLeft">
+        /// What is left in the companion's own pockets. Ignored when nobody came along.
+        /// </param>
+        /// <param name="companionCameHome">
+        /// Whether the companion walked out with the squad. False costs the colony the person,
+        /// so a zone says it only when it has watched one go down — never as a default for a
+        /// run it could not account for.
+        /// </param>
+        public void Report(
+            string zoneName,
+            IReadOnlyList<ResourceAmount>? haul,
+            int medkitsLeft = 0,
+            float hurt = 0f,
+            int roundsLeft = 0,
+            int companionRoundsLeft = 0,
+            bool companionCameHome = true)
         {
             if (!IsOut)
             {
@@ -69,6 +149,14 @@ namespace ZombieGame.Economy
 
             HasReport = true;
             ZoneName = zoneName;
+            Medkits = medkitsLeft < 0 ? 0 : medkitsLeft;
+            Hurt = hurt < 0f ? 0f : hurt;
+            Rounds = roundsLeft < 0 ? 0 : roundsLeft;
+
+            if (Companion.Exists)
+            {
+                Companion = Companion.AsReported(companionRoundsLeft, companionCameHome);
+            }
 
             _haul.Clear();
             if (haul is not null)

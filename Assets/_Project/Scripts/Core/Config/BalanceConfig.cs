@@ -63,6 +63,20 @@ namespace ZombieGame.Core.Config
         [Min(0.05f)]
         private float _strollArriveDistance = 0.25f;
 
+        [Tooltip(
+            "What somebody on their way to a job multiplies walking speed by. Higher than "
+            + "pottering: they have somewhere to be. PROJECT.md 4.2.2.")]
+        [SerializeField]
+        [Range(0.1f, 1f)]
+        private float _toWorkSpeedFactor = 0.9f;
+
+        [Tooltip(
+            "How far off their post somebody can be pushed before they walk back, in world "
+            + "units. Nobody is sent back for a nudge.")]
+        [SerializeField]
+        [Min(0.2f)]
+        private float _postDriftDistance = 0.8f;
+
         [Header("Nights at the base")]
         [Tooltip("How many zombies walk in on the first night.")]
         [SerializeField]
@@ -220,26 +234,123 @@ namespace ZombieGame.Core.Config
         private float _gaitLean = 2.5f;
 
         [Header("Colony stores")]
-        [Tooltip("Salvage a colony starts with. Roughly two of the cheaper buildings.")]
+        // Enough for the opening list — a barracks, a farm and a well come to 110 — and enough
+        // left over for a stretch of fence and a gate before the first wave. A colony that has
+        // to raid before it can put up the buildings its own objectives ask for spends its first
+        // hour counting rather than deciding.
+        [Tooltip("Salvage a colony starts with. The opening objectives, and a little fence.")]
         [SerializeField]
         [Min(0)]
-        private int _startingMaterials = 120;
+        private int _startingMaterials = 200;
 
-        [Tooltip("Food a colony starts with.")]
+        [Tooltip("Food a colony starts with. A few days for the people already on the plot.")]
         [SerializeField]
         [Min(0)]
-        private int _startingFood = 40;
+        private int _startingFood = 60;
 
         [Tooltip("Water a colony starts with.")]
         [SerializeField]
         [Min(0)]
-        private int _startingWater = 40;
+        private int _startingWater = 60;
 
-        [Tooltip("Fuel a colony starts with. Scarce on purpose.")]
+        [Tooltip("Fuel a colony starts with. Scarce on purpose, but good for a few trips.")]
         [SerializeField]
         [Min(0)]
-        private int _startingFuel = 20;
+        private int _startingFuel = 30;
 
+        [Tooltip("Medicine a colony starts with. Enough to patch up one bad day, not two.")]
+        [SerializeField]
+        [Min(0)]
+        private int _startingMedicine = 8;
+
+        [Tooltip("Rounds a colony starts with. Three magazines: enough to learn what a shot costs.")]
+        [SerializeField]
+        [Min(0)]
+        private int _startingRounds = 36;
+
+        [Header("Wounds and medicine")]
+
+        // PROJECT.md 4.3. Resting alone is deliberately slower than a raid hurts: a colony that
+        // sleeps its way back to full is a colony for which the heat meter never sent a bill.
+        [Tooltip("Health the MC mends by resting, per day at the base.")]
+        [SerializeField]
+        [Min(0f)]
+        private float _restHealPerDay = 4f;
+
+        [Tooltip("Health the MC mends on a day they are treated with medicine.")]
+        [SerializeField]
+        [Min(0f)]
+        private float _treatedHealPerDay = 30f;
+
+        [Tooltip("Medicine one day of treatment costs.")]
+        [SerializeField]
+        [Min(0)]
+        private int _medicinePerTreatment = 2;
+
+        [Tooltip("How many doses of medicine the squad packs when it drives out, if the stores allow.")]
+        [SerializeField]
+        [Min(0)]
+        private int _medkitsPacked = 2;
+
+        [Tooltip("Health one medkit mends in the field.")]
+        [SerializeField]
+        [Min(1f)]
+        private float _medkitHeals = 35f;
+
+        [Header("Ammunition")]
+
+        // PROJECT.md 4.3. The cap is what a person can sensibly carry rather than what the
+        // stores hold: a colony sitting on four hundred rounds should not be able to send one
+        // squad out with all of them, because then the store is a number and not a constraint.
+        [Tooltip("The most rounds the squad packs when it drives out, if the stores allow.")]
+        [SerializeField]
+        [Min(0)]
+        private int _roundsPacked = 48;
+
+        [Tooltip("How long using one takes. Long enough to be the wrong moment.")]
+        [SerializeField]
+        [Min(0.1f)]
+        private float _medkitSeconds = 2f;
+
+        [Tooltip("How loud using one is. Quieter than a shot, louder than nothing.")]
+        [SerializeField]
+        [Min(0f)]
+        private float _medkitNoise = 0.6f;
+
+        [Header("Companions")]
+        // PROJECT.md §9. All distances are in world units, and one unit is one tile — so a
+        // follow distance of three is "the next room", not "across the zone".
+        [Tooltip("Past this far from the MC, the companion drops everything and catches up.")]
+        [SerializeField]
+        [Min(0.5f)]
+        private float _companionFollowDistance = 3.2f;
+
+        [Tooltip("Closer than this to the MC, the companion steps away. Keeps doorways clear.")]
+        [SerializeField]
+        [Min(0f)]
+        private float _companionCrowdDistance = 1.1f;
+
+        [Tooltip("Past this far from the MC, the companion runs. Loud, so it should be far.")]
+        [SerializeField]
+        [Min(1f)]
+        private float _companionSprintDistance = 7f;
+
+        [Tooltip("The furthest the companion will shoot at something.")]
+        [SerializeField]
+        [Min(1f)]
+        private float _companionEngageRange = 6.5f;
+
+        [Tooltip("Closer than this, the companion gives ground while shooting.")]
+        [SerializeField]
+        [Min(0f)]
+        private float _companionBackOffRange = 1.8f;
+
+        [Tooltip("How wide the cone behind the MC counts as the line of fire, degrees either side.")]
+        [SerializeField]
+        [Range(0f, 90f)]
+        private float _companionLineOfFireDegrees = 22f;
+
+        [Header("Colony")]
         [Tooltip("How many supplies the colony's opening objectives ask a raid to bring home.")]
         [SerializeField]
         [Min(0)]
@@ -381,6 +492,12 @@ namespace ZombieGame.Core.Config
         /// <summary>How close to a spot counts as having got there.</summary>
         public float StrollArriveDistance => _strollArriveDistance;
 
+        /// <summary>What walking to a job multiplies walking speed by.</summary>
+        public float ToWorkSpeedFactor => _toWorkSpeedFactor;
+
+        /// <summary>How far off their post somebody can be pushed before they walk back.</summary>
+        public float PostDriftDistance => _postDriftDistance;
+
         /// <summary>How hard crowded zombies push each other apart.</summary>
         public float ZombieSeparationStrength => _zombieSeparationStrength;
 
@@ -505,6 +622,54 @@ namespace ZombieGame.Core.Config
 
         /// <summary>Fuel a colony starts with.</summary>
         public int StartingFuel => _startingFuel;
+
+        /// <summary>Medicine a colony starts with.</summary>
+        public int StartingMedicine => _startingMedicine;
+
+        /// <summary>Rounds a colony starts with.</summary>
+        public int StartingRounds => _startingRounds;
+
+        /// <summary>The most rounds the squad packs when it drives out.</summary>
+        public int RoundsPacked => _roundsPacked;
+
+        /// <summary>Past this far from the MC, the companion only catches up.</summary>
+        public float CompanionFollowDistance => _companionFollowDistance;
+
+        /// <summary>Closer than this to the MC, the companion steps away.</summary>
+        public float CompanionCrowdDistance => _companionCrowdDistance;
+
+        /// <summary>Past this far from the MC, the companion runs.</summary>
+        public float CompanionSprintDistance => _companionSprintDistance;
+
+        /// <summary>The furthest the companion shoots.</summary>
+        public float CompanionEngageRange => _companionEngageRange;
+
+        /// <summary>Closer than this, the companion gives ground.</summary>
+        public float CompanionBackOffRange => _companionBackOffRange;
+
+        /// <summary>Half-width of the cone that counts as the MC's line of fire, in degrees.</summary>
+        public float CompanionLineOfFireDegrees => _companionLineOfFireDegrees;
+
+        /// <summary>Health the MC mends by resting, per day at the base.</summary>
+        public float RestHealPerDay => _restHealPerDay;
+
+        /// <summary>Health the MC mends on a day they are treated with medicine.</summary>
+        public float TreatedHealPerDay => _treatedHealPerDay;
+
+        /// <summary>Medicine one day of treatment costs.</summary>
+        public int MedicinePerTreatment => _medicinePerTreatment;
+
+        /// <summary>How many medkits the squad packs when it drives out.</summary>
+        public int MedkitsPacked => _medkitsPacked;
+
+        /// <summary>Health one medkit mends in the field.</summary>
+        public float MedkitHeals => _medkitHeals;
+
+        /// <summary>How long using a medkit takes, in seconds.</summary>
+        public float MedkitSeconds => _medkitSeconds;
+
+        /// <summary>How loud using a medkit is.</summary>
+        public float MedkitNoise => _medkitNoise;
 
         /// <summary>
         /// How many supplies the opening objectives ask a raid to bring home.

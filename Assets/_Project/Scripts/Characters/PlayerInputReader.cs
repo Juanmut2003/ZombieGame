@@ -27,6 +27,12 @@ namespace ZombieGame.Characters
         [SerializeField]
         private string _mapName = "Gameplay";
 
+        [Tooltip(
+            "Tick for a reader nothing is bound to on purpose: a companion, whose AI holds the "
+            + "input override. Only silences the warning about having no actions asset.")]
+        [SerializeField]
+        private bool _drivenByCode;
+
         private InputAction? _move;
         private InputAction? _sprint;
         private InputAction? _attack;
@@ -37,6 +43,7 @@ namespace ZombieGame.Characters
         private InputAction? _interact;
         private InputAction? _crouch;
         private InputAction? _takedown;
+        private InputAction? _medkit;
         private readonly InputAction?[] _slots = new InputAction?[3];
         private bool _overridden;
         private bool _aimOverridden;
@@ -72,6 +79,9 @@ namespace ZombieGame.Characters
 
         /// <summary>Whether the interact input is held. Searching is a hold, not a press.</summary>
         public bool InteractHeld { get; private set; }
+
+        /// <summary>True while the medkit key is down. Held, because patching up takes a moment.</summary>
+        public bool UseMedkitHeld { get; private set; }
 
         /// <summary>Whether the crouch input is held. Keeping low is a hold, never a toggle.</summary>
         public bool CrouchHeld { get; private set; }
@@ -143,7 +153,13 @@ namespace ZombieGame.Characters
         {
             if (_actions is null)
             {
-                Debug.LogWarning($"[Input] {name} has no actions asset; it will read as idle.");
+                // A companion is meant to have none: its AI holds the input override, so the
+                // silence is the design rather than a scene that was wired wrong.
+                if (!_drivenByCode)
+                {
+                    Debug.LogWarning($"[Input] {name} has no actions asset; it will read as idle.");
+                }
+
                 return;
             }
 
@@ -164,6 +180,7 @@ namespace ZombieGame.Characters
             _interact = map.FindAction("Interact", throwIfNotFound: false);
             _crouch = map.FindAction("Crouch", throwIfNotFound: false);
             _takedown = map.FindAction("Takedown", throwIfNotFound: false);
+            _medkit = map.FindAction("UseMedkit", throwIfNotFound: false);
 
             for (int i = 0; i < _slots.Length; i++)
             {
@@ -183,6 +200,7 @@ namespace ZombieGame.Characters
             SprintHeld = false;
             AttackHeld = false;
             InteractHeld = false;
+            UseMedkitHeld = false;
             CrouchHeld = false;
         }
 
@@ -234,6 +252,11 @@ namespace ZombieGame.Characters
             if (_interact is not null)
             {
                 InteractHeld = _interact.IsPressed();
+            }
+
+            if (_medkit is not null)
+            {
+                UseMedkitHeld = !onHud && _medkit.IsPressed();
             }
 
             if (_crouch is not null)
