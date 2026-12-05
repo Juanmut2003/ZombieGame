@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8079eaf063a57e3418170a13c72fd766, type: 3}
+  m_Name: Wardrobe
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.CharacterWardrobe
+  _parts:
+  - {fileID: 11400000, guid: cab3f88c1351cc54eabb62a0523f6001, type: 2}
+  - {fileID: 11400000, guid: 65c87a333a988f74eb2c26479c49871b, type: 2}
+  - {fileID: 11400000, guid: 2de8611d18ede414eb46d7bd98caf23a, type: 2}
+  - {fileID: 11400000, guid: 8949f80de44a7b64d906c555e83d9d22, type: 2}
+  - {fileID: 11400000, guid: 5beed7a739b04f743b72aa6e8495a9f2, type: 2}
+  - {fileID: 11400000, guid: 850295a69599ea44a9c3f39a4efe5763, type: 2}
+  - {fileID: 11400000, guid: 1505a61c432a0f447b7009acab31e3d1, type: 2}
+  - {fileID: 11400000, guid: 7b8cd563b9af7664f8a75587c3c0099b, type: 2}
+  - {fileID: 11400000, guid: 51d2a8efce107304a8e9c21b07d3f0b9, type: 2}
+  - {fileID: 11400000, guid: c6e6905ec4833854db1cb97534cba42c, type: 2}
+  - {fileID: 11400000, guid: ea0b49dabeaeca2439a7f29c7c9647f5, type: 2}
+  - {fileID: 11400000, guid: af4e4cfd6f777bb4d8eda5d8b4f74e29, type: 2}
+  - {fileID: 11400000, guid: 8daf2db585f7e5743abd9764797b47b6, type: 2}
+  - {fileID: 11400000, guid: 83d0075c7fe00924f93c25443c5e94a2, type: 2}
+  - {fileID: 11400000, guid: 2867be2bbc203354991129b55068ce69, type: 2}

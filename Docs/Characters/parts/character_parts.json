@@ -1,0 +1,82 @@
+{
+  "frame_width": 128,
+  "frame_height": 160,
+  "columns": 8,
+  "rows": 5,
+  "draw_order": [
+    "legs",
+    "body",
+    "head"
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "start_col": 0,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "front": {
+      "row": 0,
+      "start_col": 4,
+      "frames": 1
+    },
+    "back": {
+      "row": 0,
+      "start_col": 5,
+      "frames": 1
+    },
+    "right": {
+      "row": 0,
+      "start_col": 6,
+      "frames": 1
+    },
+    "left": {
+      "row": 0,
+      "start_col": 7,
+      "frames": 1
+    },
+    "walk_right": {
+      "row": 1,
+      "start_col": 0,
+      "frames": 8,
+      "fps": 9,
+      "loop": true
+    },
+    "walk_left": {
+      "row": 2,
+      "start_col": 0,
+      "frames": 8,
+      "fps": 9,
+      "loop": true
+    },
+    "run_right": {
+      "row": 3,
+      "start_col": 0,
+      "frames": 8,
+      "fps": 13,
+      "loop": true
+    },
+    "run_left": {
+      "row": 4,
+      "start_col": 0,
+      "frames": 8,
+      "fps": 13,
+      "loop": true
+    }
+  },
+  "parts": {
+    "head": [
+      "head_short.png",
+      "head_redneck.png"
+    ],
+    "body": [
+      "body_flannel.png",
+      "body_tank.png"
+    ],
+    "legs": [
+      "legs_cargo.png",
+      "legs_jeans.png"
+    ]
+  }
+}

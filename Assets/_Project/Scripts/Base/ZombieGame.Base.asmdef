@@ -1,0 +1,22 @@
+{
+    "name": "ZombieGame.Base",
+    "rootNamespace": "ZombieGame.Base",
+    "references": [
+        "ZombieGame.Core",
+        "ZombieGame.AI",
+        "ZombieGame.Characters",
+        "ZombieGame.Combat",
+        "ZombieGame.Waves",
+        "ZombieGame.Economy",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

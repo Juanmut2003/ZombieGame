@@ -110,12 +110,20 @@ unlock thresholds live in SO assets or in a `BalanceConfig` SO. Code reads them;
 
 ## 4. Art & audio pipeline
 
-- Sprites: **Point (no filter)**, Compression **None**, `Pixels Per Unit = 32`, Mesh Type `Full Rect`,
+- Sprites: **Point (no filter)**, Compression **None**, `Pixels Per Unit = 64`, Mesh Type `Full Rect`,
   pivot documented per sprite type. No mipmaps.
 - Pixel Perfect Camera component on the main camera — do not change its reference resolution
-  (`480×270`) without a design discussion.
+  (`960×540`) without a design discussion. One tile is 64×64 px and one world unit; characters are
+  roughly one tile tall.
 - Stick to the palette in `Art/Palettes/`. New colours need a reason.
 - Sprite atlases per category to keep draw calls low. One atlas per `Sprites/` subfolder.
+- Zombie art is named `{kind}_{variant}_{pose}.png` in `Sprites/Zombies/`, where `variant` is
+  optional and `pose` is one of `front_walk`, `front_attack`, `side_left_walk`,
+  `side_left_attack`, `side_right_walk`, `side_right_attack`. The part before the first underscore
+  is the kind's display name in lower case. `ZombieGame/Content/Rebuild Zombie Skins` turns each
+  group into a `ZombieSkin` asset and the scene builder attaches every skin of a kind to that
+  kind. **A new look for an existing zombie is art plus a menu click, never a code change** — one
+  silhouette repeated across a crowd reads as a rendering fault.
 - Audio: `.ogg` for music/ambience, `.wav` for short SFX. SFX play through an audio service with
   per-category volume buses; never `AudioSource.PlayClipAtPoint`.
 
@@ -150,6 +158,10 @@ unlock thresholds live in SO assets or in a `BalanceConfig` SO. Code reads them;
   the EditMode tests.
 - Claude cannot open the Unity Editor. **Do not claim something is visually verified.** State plainly
   what was and was not tested, and list the manual steps the user should run in the Editor.
+- **Every change to the game ends with how to see it.** Green tests say the code is right; they do
+  not say the game got better. Name the scene to open, what to press, and what should now look or
+  behave differently — concretely enough to follow without reading the diff. A change with nothing
+  to look at (a refactor, a test, a build script) says that instead of inventing a step.
 
 ---
 
@@ -171,6 +183,9 @@ unlock thresholds live in SO assets or in a `BalanceConfig` SO. Code reads them;
 7. When a feature spans base + mission layers, implement the shared logic once in `Core/` or the
    owning domain, never twice.
 8. Prefer small, reviewable commits over one large change.
+9. **Close every reply that changed the game with how to try it** — scene, keys, what to watch for.
+   See section 6. The user plays the build; Claude only ever reads it, so the handover is theirs to
+   act on and has to stand on its own.
 
 ---
 

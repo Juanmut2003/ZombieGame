@@ -1,0 +1,18 @@
+{
+    "name": "ZombieGame.World",
+    "rootNamespace": "ZombieGame.World",
+    "references": [
+        "ZombieGame.Core",
+        "ZombieGame.Economy",
+        "ZombieGame.Base"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

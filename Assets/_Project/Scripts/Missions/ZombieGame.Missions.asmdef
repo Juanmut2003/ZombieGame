@@ -1,0 +1,19 @@
+{
+    "name": "ZombieGame.Missions",
+    "rootNamespace": "ZombieGame.Missions",
+    "references": [
+        "ZombieGame.Core",
+        "ZombieGame.Combat",
+        "ZombieGame.Waves",
+        "ZombieGame.Economy"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

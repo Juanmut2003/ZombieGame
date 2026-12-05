@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c38cb9390a6a142a3564840b95e7f1, type: 3}
+  m_Name: Walker
+  m_EditorClassIdentifier: ZombieGame.AI::ZombieGame.AI.ZombieDefinition
+  _displayName: Walker
+  _maxHealth: 40
+  _moveSpeed: 1.2
+  _speedVariance: 0.25
+  _bodyRadius: 0.3
+  _viewDistance: 7
+  _viewHalfAngleDegrees: 55
+  _hearingRadius: 6
+  _listenSeconds: 2
+  _wanderRadius: 3
+  _wanderPauseSeconds: 2.5
+  _giveUpSeconds: 5
+  _wanderSpeedFactor: 0.55
+  _biteDamage: 8
+  _biteReach: 0.35
+  _biteSeconds: 1.1
+  _biteType: 1
+  _blunt: 1
+  _sharp: 1
+  _ballistic: 1
+  _fire: 1
+  _toxic: 1
+  _inTheCrowd: 1
+  _skins:
+  - {fileID: 11400000, guid: 1eceb5b406f22774085ba55ade89e84f, type: 2}

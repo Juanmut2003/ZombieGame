@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a94dde919b13a9d4e8131341baba1fe0, type: 3}
+  m_Name: body_tank
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.CharacterPart
+  _kind: 1
+  _displayName: Tank
+  _front:
+  - {fileID: 21300000, guid: d8d503b881d46fd4da54a7094fb6d00b, type: 3}
+  - {fileID: 21300000, guid: 4af999079edb6a64582934312b3515bd, type: 3}
+  - {fileID: 21300000, guid: ffb5ab3bd3f046a4591d8de5410075cb, type: 3}
+  - {fileID: 21300000, guid: 8024e049248c07f4ebb1ad02574752fc, type: 3}
+  _back:
+  - {fileID: 21300000, guid: 7272130070cec7c469b4ac37c1f6979d, type: 3}
+  _left:
+  - {fileID: 21300000, guid: 573212963d6f9f24f8aef686ebf0a115, type: 3}
+  - {fileID: 21300000, guid: 3193869693c35f14bb1ff4fc81b55d05, type: 3}
+  - {fileID: 21300000, guid: 1d4c61a1394f3094bb7e815c2b2527b3, type: 3}
+  - {fileID: 21300000, guid: ca7ef61effb480643a83acc81cdb43c0, type: 3}
+  - {fileID: 21300000, guid: c7dc5f946f1e0d648a685b53a8bbd8ea, type: 3}
+  - {fileID: 21300000, guid: 70cd45063a0259840b419862e27129b7, type: 3}
+  - {fileID: 21300000, guid: 49eb52f1b1f2ccc4797ca8e6295d8333, type: 3}
+  - {fileID: 21300000, guid: 65fa652ee2ff3424eae771947b23f7d1, type: 3}
+  _right:
+  - {fileID: 21300000, guid: 2b25fee370bcf244da6e977f3d92bd0a, type: 3}
+  - {fileID: 21300000, guid: 71cac52aeb224d34bb448840d8728119, type: 3}
+  - {fileID: 21300000, guid: f3d66c10702a30d489a4884e6f3f10dd, type: 3}
+  - {fileID: 21300000, guid: 8448fcccde91b3840bcef7f8ab6dcec4, type: 3}
+  - {fileID: 21300000, guid: da6ce4a4efea40c49bb40e87d17a21b6, type: 3}
+  - {fileID: 21300000, guid: 460a16da8492c2045addb31ce8bb46d9, type: 3}
+  - {fileID: 21300000, guid: a6f311840319fbb40ab52cda3714ba2d, type: 3}
+  - {fileID: 21300000, guid: 9b343766d10a0904290ae7836ca28194, type: 3}

@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a94dde919b13a9d4e8131341baba1fe0, type: 3}
+  m_Name: survivor_body
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.CharacterPart
+  _kind: 1
+  _displayName: Survivor
+  _front:
+  - {fileID: 21300000, guid: c45a533eb085dad4d857bb07c70d7528, type: 3}
+  _back: []
+  _left:
+  - {fileID: 21300000, guid: 42f1288e1c3037549a7b1247e69434e2, type: 3}
+  _right:
+  - {fileID: 21300000, guid: 8ec3dd8b5c37e8e489ecafba9eac5c4e, type: 3}

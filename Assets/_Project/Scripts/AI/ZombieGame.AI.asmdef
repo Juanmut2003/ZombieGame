@@ -1,0 +1,19 @@
+{
+    "name": "ZombieGame.AI",
+    "rootNamespace": "ZombieGame.AI",
+    "references": [
+        "ZombieGame.Core",
+        "ZombieGame.Combat",
+        "ZombieGame.Characters",
+        "ZombieGame.Waves"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
