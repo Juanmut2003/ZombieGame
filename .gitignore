@@ -53,6 +53,9 @@ sysinfo.txt
 *.apk
 *.aab
 *.unitypackage
+# ...and the .meta Unity writes beside one: the package itself is never committed,
+# so the pointer to it is noise in every git status.
+*.unitypackage.meta
 *.app
 
 # Crashlytics generated file
