@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a94dde919b13a9d4e8131341baba1fe0, type: 3}
+  m_Name: scavenger_head
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.CharacterPart
+  _kind: 2
+  _displayName: Scavenger
+  _front:
+  - {fileID: 21300000, guid: 9c8430dd922f3664e93341388709a826, type: 3}
+  - {fileID: 21300000, guid: 15f4f7e727b77114683de516b430e765, type: 3}
+  - {fileID: 21300000, guid: dfffd85f9ce380742a6066a19d7d1392, type: 3}
+  - {fileID: 21300000, guid: eee23a0952b3fd44b8aab7e3519e93eb, type: 3}
+  _back:
+  - {fileID: 21300000, guid: 1f33284109715234797e35c62ebfceb5, type: 3}
+  _left:
+  - {fileID: 21300000, guid: 5b25a037d14f40f44a23178f1ab809c1, type: 3}
+  - {fileID: 21300000, guid: 1ffea9f9169d34844b6caf65c79ddd17, type: 3}
+  - {fileID: 21300000, guid: 2a68b67d835536b419a0ad0d0df70cb5, type: 3}
+  - {fileID: 21300000, guid: 41810bb37652a574a8a821ebcf42ade4, type: 3}
+  - {fileID: 21300000, guid: a224b2f0abd3cc14ab4810dba8bad5c3, type: 3}
+  - {fileID: 21300000, guid: b9ee8ad1bc4a8334b8b7faa9b8d9ecd4, type: 3}
+  - {fileID: 21300000, guid: c018da3e72b394b4998071763ca35395, type: 3}
+  - {fileID: 21300000, guid: 553057f4c96c0c04281c615e66a19e4c, type: 3}
+  _right:
+  - {fileID: 21300000, guid: c1dab6aa953bf7b46811ebd11ae35e87, type: 3}
+  - {fileID: 21300000, guid: cb2145298d4a6d447a2b756c33733fb0, type: 3}
+  - {fileID: 21300000, guid: 545c9c6d6d1f5a842b0784e1b35c05f5, type: 3}
+  - {fileID: 21300000, guid: 5e34a72687c919a499c1f68b6cb139c1, type: 3}
+  - {fileID: 21300000, guid: ae7abd1f3866ed1458d0b7d34ccaa116, type: 3}
+  - {fileID: 21300000, guid: 574229bbc46f9354db6bf7424157f0fe, type: 3}
+  - {fileID: 21300000, guid: c1bbfb75e899535458fde0fc99903702, type: 3}
+  - {fileID: 21300000, guid: ab9b978507ff5554c97b7693442af769, type: 3}

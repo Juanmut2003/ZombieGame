@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c38cb9390a6a142a3564840b95e7f1, type: 3}
+  m_Name: King
+  m_EditorClassIdentifier: ZombieGame.AI::ZombieGame.AI.ZombieDefinition
+  _displayName: King
+  _maxHealth: 420
+  _moveSpeed: 0.85
+  _speedVariance: 0
+  _bodyRadius: 0.45
+  _viewDistance: 16
+  _viewHalfAngleDegrees: 70
+  _hearingRadius: 14
+  _listenSeconds: 4
+  _wanderRadius: 1.5
+  _wanderPauseSeconds: 6
+  _giveUpSeconds: 60
+  _wanderSpeedFactor: 0.3
+  _biteDamage: 34
+  _biteReach: 1.1
+  _biteSeconds: 1.6
+  _biteType: 1
+  _blunt: 1.25
+  _sharp: 0.8
+  _ballistic: 0.75
+  _fire: 1.2
+  _toxic: 0.4
+  _inTheCrowd: 0
+  _skins:
+  - {fileID: 11400000, guid: 19873be1d977a9e47964d9fedc44ea85, type: 2}

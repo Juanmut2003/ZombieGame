@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a94dde919b13a9d4e8131341baba1fe0, type: 3}
+  m_Name: head_short
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.CharacterPart
+  _kind: 2
+  _displayName: Short
+  _front:
+  - {fileID: 21300000, guid: 7d41acafc8692cc4dbf562e9a68ca316, type: 3}
+  - {fileID: 21300000, guid: 64ae0da99f85e2e40a73db81db3c184b, type: 3}
+  - {fileID: 21300000, guid: f411fc18b5692d34bac64723d1a72250, type: 3}
+  - {fileID: 21300000, guid: 10ad1ea0c4914034d8f06d456ed6ae4d, type: 3}
+  _back:
+  - {fileID: 21300000, guid: 3be9d191fdb6bd54b9021fb8dbbcb84f, type: 3}
+  _left:
+  - {fileID: 21300000, guid: 18ea1f431af69aa4d99e2e6c92ef12ea, type: 3}
+  - {fileID: 21300000, guid: 6b7391f0d0ec2154f82ddf94c3380ca5, type: 3}
+  - {fileID: 21300000, guid: f5a125df3e7ae254a8c5b719decc9d2c, type: 3}
+  - {fileID: 21300000, guid: 28997554670a7b546bdd6d25b0d54996, type: 3}
+  - {fileID: 21300000, guid: f7dc42eef887b8143a930808f8b72236, type: 3}
+  - {fileID: 21300000, guid: dc78bc27a261dca4db8b8a16fbeac796, type: 3}
+  - {fileID: 21300000, guid: 546c6c1b5d9b80f41941c41f00d935e8, type: 3}
+  - {fileID: 21300000, guid: d4db1abb6d53d614e9fe9b8b85218532, type: 3}
+  _right:
+  - {fileID: 21300000, guid: c8f1026d9781c0149b793bee95c3dd5d, type: 3}
+  - {fileID: 21300000, guid: d27da718b8910234599255854b724439, type: 3}
+  - {fileID: 21300000, guid: 81fc8573f917e5a439f7ce2b62712799, type: 3}
+  - {fileID: 21300000, guid: 3dafba171eabb2642a1fbcfaef992d05, type: 3}
+  - {fileID: 21300000, guid: 06ff23def54ecb34abce82a92ada2bb6, type: 3}
+  - {fileID: 21300000, guid: 60c0f94a71f726443b947380f220668c, type: 3}
+  - {fileID: 21300000, guid: efda30ee42d09a945a6ebcac29d242db, type: 3}
+  - {fileID: 21300000, guid: 6c35151c00b5a2c49a7ddc7668f8cc83, type: 3}

@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a94dde919b13a9d4e8131341baba1fe0, type: 3}
+  m_Name: legs_jeans
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.CharacterPart
+  _kind: 0
+  _displayName: Jeans
+  _front:
+  - {fileID: 21300000, guid: 948e967ba20502540b1fbdb11e0c8812, type: 3}
+  - {fileID: 21300000, guid: 0fdaabc7e64e2b847bc44843e5112e2a, type: 3}
+  - {fileID: 21300000, guid: 02667a3e1306aed4dbe24b1d1f04b1e0, type: 3}
+  - {fileID: 21300000, guid: e819a21e4c5025441a688a1ddb070ff9, type: 3}
+  _back:
+  - {fileID: 21300000, guid: 535c37cbaab9d7547a7ac1be3583a507, type: 3}
+  _left:
+  - {fileID: 21300000, guid: d573a1713a820ac4b9bbbdca0f5499b2, type: 3}
+  - {fileID: 21300000, guid: 6cf95bf8ec898b546a28a061abca5aea, type: 3}
+  - {fileID: 21300000, guid: 5202eb5aa6d8dd240a28a5fcdf96e938, type: 3}
+  - {fileID: 21300000, guid: b3eea2ec6f99d8d4da409486f803a0ea, type: 3}
+  - {fileID: 21300000, guid: ebbf580ef5f148246b72c28455561167, type: 3}
+  - {fileID: 21300000, guid: f1822f23f964c4d4689302f941402574, type: 3}
+  - {fileID: 21300000, guid: 8a9fe17581c4253428aa318d66b153c6, type: 3}
+  - {fileID: 21300000, guid: cdd2f037fc1869d4ca1a591819786cdf, type: 3}
+  _right:
+  - {fileID: 21300000, guid: b2c2f0c218f2bec449709ca5efa3f913, type: 3}
+  - {fileID: 21300000, guid: 9ee1ef55ccc0b5446ae907381424593d, type: 3}
+  - {fileID: 21300000, guid: 1de0a6ecd4a4bd643a2e9262434a9db5, type: 3}
+  - {fileID: 21300000, guid: 339f06e0d2f52fa4b8e2e87dd4ea6a9a, type: 3}
+  - {fileID: 21300000, guid: 55fd11c442b2cec488e1ea4383aba759, type: 3}
+  - {fileID: 21300000, guid: ce6e235f9a2cf824bb2975e47c25c320, type: 3}
+  - {fileID: 21300000, guid: 7639ba77f1167ad4fb7b879c5f55740b, type: 3}
+  - {fileID: 21300000, guid: d8ffe6caa25f3584d89af3e289ffa6b3, type: 3}

@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5c38cb9390a6a142a3564840b95e7f1, type: 3}
+  m_Name: Bloater
+  m_EditorClassIdentifier: ZombieGame.AI::ZombieGame.AI.ZombieDefinition
+  _displayName: Bloater
+  _maxHealth: 68
+  _moveSpeed: 0.95
+  _speedVariance: 0.18
+  _bodyRadius: 0.36
+  _viewDistance: 5.5
+  _viewHalfAngleDegrees: 45
+  _hearingRadius: 7
+  _listenSeconds: 3.5
+  _wanderRadius: 2
+  _wanderPauseSeconds: 4
+  _giveUpSeconds: 8
+  _wanderSpeedFactor: 0.4
+  _biteDamage: 16
+  _biteReach: 0.4
+  _biteSeconds: 1.8
+  _biteType: 4
+  _blunt: 1
+  _sharp: 1
+  _ballistic: 1
+  _fire: 1
+  _toxic: 1
+  _inTheCrowd: 1
+  _skins:
+  - {fileID: 11400000, guid: 34b7dd86b330d7c438f1fe8d99e03aee, type: 2}

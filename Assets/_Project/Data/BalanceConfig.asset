@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 123937e707a4e5443ac1b389db862f5e, type: 3}
+  m_Name: BalanceConfig
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Config.BalanceConfig
+  _secondsPerDay: 1440
+  _startingMaterials: 200
+  _startingFood: 60
+  _startingWater: 60
+  _startingFuel: 30
+  _dayStartNormalized: 0.25
+  _walkSpeed: 3.5
+  _sprintMultiplier: 1.8
+  _acceleration: 40
+  _staminaMax: 100
+  _staminaRegenPerSecond: 18
+  _staminaRegenDelay: 0.8
+  _sprintStaminaPerSecond: 16
+  _walkNoise: 0.4
+  _sprintNoise: 1.4
+  _walkStepSeconds: 0.55
+  _sprintStepSeconds: 0.32
+  _heatPerNoise: 0.035
+  _heatDecayPerSecond: 0.03
+  _heatStirredAt: 0.35
+  _heatHuntingAt: 0.6
+  _heatStageDrop: 0.06
+  _heatSpawnsPerStage: 5
+  _zombieSeparationStrength: 1.6
+  _zombieCrowdCellSize: 1

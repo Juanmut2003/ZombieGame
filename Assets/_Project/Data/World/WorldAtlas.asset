@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a9ab7ddb20903c46938fd71f5fe0f35, type: 3}
+  m_Name: WorldAtlas
+  m_EditorClassIdentifier: ZombieGame.World::ZombieGame.World.WorldAtlas
+  _rules: {fileID: 11400000, guid: 46660c612d0713345a4387dd0b860f81, type: 2}
+  _projection: {fileID: 11400000, guid: 2da04174de5aed24a83058659fa2cddf, type: 2}
+  _regions:
+  - {fileID: 11400000, guid: 18edff619269f494690a0bdfc2504ec5, type: 2}
+  - {fileID: 11400000, guid: a9c6fb8efc76f464ea1bc656811cb312, type: 2}
+  - {fileID: 11400000, guid: e4c4b38c9e1872c41addb9f56799d962, type: 2}
+  - {fileID: 11400000, guid: a384bc7afd20a7747868e35f138c60ff, type: 2}
+  - {fileID: 11400000, guid: 86cef173ccfca7a46b1295a70a759d7b, type: 2}
+  _nodes:
+  - {fileID: 11400000, guid: 6c9ea8bb2609a0145a39e5f61c413519, type: 2}
+  - {fileID: 11400000, guid: 648c6f2eadc4cfa49a03152434c96f89, type: 2}
+  - {fileID: 11400000, guid: 0bda4731d6c937847b30beb043aa2948, type: 2}
+  - {fileID: 11400000, guid: 8a069701a11bae34b86d93ef06866e59, type: 2}
+  - {fileID: 11400000, guid: f34f1cbfa392f9b4e912c0c28ca65cdc, type: 2}
+  - {fileID: 11400000, guid: 8922a2e8d9f176c40b53b58467526621, type: 2}
+  - {fileID: 11400000, guid: ee4da76d47d876f4d8f1ca8c0a82ce0b, type: 2}
+  - {fileID: 11400000, guid: fb79c297611d69245acdda55cbe3902b, type: 2}
+  - {fileID: 11400000, guid: 1891945352cea744d9f2ac375089f21b, type: 2}
+  - {fileID: 11400000, guid: caeead9b43df4f74b92e1540d0f9c80b, type: 2}
+  - {fileID: 11400000, guid: f02edd1f7b386034c8acfb639851b5b0, type: 2}
+  - {fileID: 11400000, guid: 049a0f50bffb9dd429f41994a5f1ca46, type: 2}

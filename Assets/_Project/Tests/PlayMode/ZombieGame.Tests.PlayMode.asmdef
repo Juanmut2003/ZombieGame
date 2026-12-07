@@ -1,0 +1,34 @@
+{
+    "name": "ZombieGame.Tests.PlayMode",
+    "rootNamespace": "ZombieGame.Tests.PlayMode",
+    "references": [
+        "ZombieGame.Core",
+        "ZombieGame.Characters",
+        "ZombieGame.AI",
+        "ZombieGame.Combat",
+        "ZombieGame.UI",
+        "UnityEngine.UI",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner",
+        "ZombieGame.Waves",
+        "ZombieGame.Missions",
+        "ZombieGame.Audio",
+        "ZombieGame.Base",
+        "ZombieGame.Economy",
+        "ZombieGame.World",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

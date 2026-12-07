@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a94dde919b13a9d4e8131341baba1fe0, type: 3}
+  m_Name: drifter_body
+  m_EditorClassIdentifier: ZombieGame.Core::ZombieGame.Core.Roster.CharacterPart
+  _kind: 1
+  _displayName: Drifter
+  _front:
+  - {fileID: 21300000, guid: 0a2ddcb501967f34d9ba8f3e93dc7b58, type: 3}
+  - {fileID: 21300000, guid: b4ba277e4a3da4845965d0a16706d57f, type: 3}
+  - {fileID: 21300000, guid: 4f1402d96fc8e3e46870b3621251c411, type: 3}
+  - {fileID: 21300000, guid: 5ce9639081cb4674ab3dd79650743be5, type: 3}
+  _back:
+  - {fileID: 21300000, guid: 9e81bfcbf44c01a40933e8ad5714862f, type: 3}
+  _left:
+  - {fileID: 21300000, guid: 3ec3525cc07613040ae854e7c098f562, type: 3}
+  - {fileID: 21300000, guid: 6d09b89bccb022c43a42afa49d4bb976, type: 3}
+  - {fileID: 21300000, guid: b516d4ea366ef4547862f3b2bf667ec8, type: 3}
+  - {fileID: 21300000, guid: 3a842c701f81aab4fac4331113624f28, type: 3}
+  - {fileID: 21300000, guid: 66af2c6c756ba3245aae70eae54ea0e2, type: 3}
+  - {fileID: 21300000, guid: e8d7654ad67c705458b6643d6fda03e4, type: 3}
+  - {fileID: 21300000, guid: 4121e3be985647c4489740b02d64771e, type: 3}
+  - {fileID: 21300000, guid: ddb214459b06aa34b8b0921fa0f05421, type: 3}
+  _right:
+  - {fileID: 21300000, guid: c3ced36a295e17b41b732f83151adae3, type: 3}
+  - {fileID: 21300000, guid: 117b6bf5dd14f0146a3c86950e000e04, type: 3}
+  - {fileID: 21300000, guid: ac9de00bdb62bc947b154a461c0cb656, type: 3}
+  - {fileID: 21300000, guid: e81270f6d7463d8459f1d7e3f838b311, type: 3}
+  - {fileID: 21300000, guid: bbbc0fb0423f5b742bc0f4aa0a606929, type: 3}
+  - {fileID: 21300000, guid: 9b9fe25e54900f44f9a5f43db25f6f58, type: 3}
+  - {fileID: 21300000, guid: b89f96b7e45615f44a064bda99b7a751, type: 3}
+  - {fileID: 21300000, guid: 2d1855e8ea0c789499836e0d5caeb87a, type: 3}

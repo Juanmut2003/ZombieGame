@@ -1,0 +1,24 @@
+{
+    "name": "ZombieGame.UI",
+    "rootNamespace": "ZombieGame.UI",
+    "references": [
+        "ZombieGame.Core",
+        "ZombieGame.Combat",
+        "UnityEngine.UI",
+        "ZombieGame.Waves",
+        "ZombieGame.Missions",
+        "ZombieGame.Economy",
+        "ZombieGame.World",
+        "ZombieGame.Base",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

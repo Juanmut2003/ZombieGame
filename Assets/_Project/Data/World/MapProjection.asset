@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61dab79357a1fbf499811253bd3acf27, type: 3}
+  m_Name: MapProjection
+  m_EditorClassIdentifier: ZombieGame.World::ZombieGame.World.MapProjection
+  _width: 400
+  _height: 276
+  _centreLongitude: 15
+  _leftEdge: -25
+  _rightEdge: 28.6
+  _topLatitude: 71.6
+  _bottomLatitude: 34.6
+  _roadFactor: 1.25

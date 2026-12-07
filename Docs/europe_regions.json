@@ -1,0 +1,320 @@
+{
+  "image": "europe_map.png",
+  "mask": "europe_mask.png",
+  "width": 1200,
+  "height": 828,
+  "pixel_scale": 3,
+  "projection": {
+    "type": "x=(lon-15)*cos(lat), y=lat",
+    "x_range": [
+      -25.0,
+      28.6
+    ],
+    "lat_top": 71.6,
+    "lat_bottom": 34.6
+  },
+  "regions": [
+    {
+      "id": "britain",
+      "name": "Britische Inseln",
+      "type": "Quarantäne-Insel",
+      "danger": 3,
+      "description": "Der Ärmelkanal ist gesperrt, die Royal Navy kreuzt vor der Küste. London brennt – Schottland und Irland gelten als halbwegs sicher.",
+      "countries": [
+        "United Kingdom",
+        "Ireland"
+      ],
+      "mask_color": "#ff0000",
+      "marker": [
+        333,
+        378
+      ],
+      "bbox": [
+        213,
+        288,
+        381,
+        486
+      ],
+      "neighbors": [
+        "central",
+        "nordic"
+      ],
+      "submap": "submap_britain",
+      "highlight": "highlight_britain.png",
+      "landmarks": [
+        "big_ben",
+        "tower_bridge"
+      ]
+    },
+    {
+      "id": "iberia",
+      "name": "Iberische Halbinsel",
+      "type": "Startgebiet",
+      "danger": 1,
+      "description": "Heiß, trocken und dünn besiedelt. Verlassene Dörfer, Farmen und ein Überlebenden-Camp an der portugiesischen Küste – hier fängt alles an.",
+      "countries": [
+        "Spain",
+        "Portugal"
+      ],
+      "mask_color": "#00ff00",
+      "marker": [
+        189,
+        714
+      ],
+      "bbox": [
+        129,
+        621,
+        363,
+        798
+      ],
+      "neighbors": [
+        "central"
+      ],
+      "submap": "submap_iberia",
+      "highlight": "highlight_iberia.png",
+      "landmarks": [
+        "sagrada"
+      ]
+    },
+    {
+      "id": "nordic",
+      "name": "Skandinavien",
+      "type": "Kalte Zuflucht",
+      "danger": 2,
+      "description": "In der Kälte werden die Untoten langsam. Endlose Wälder, Bunker in den Fjorden – aber der Winter tötet genauso.",
+      "countries": [
+        "Norway",
+        "Sweden",
+        "Finland",
+        "Denmark",
+        "Iceland"
+      ],
+      "mask_color": "#0000ff",
+      "marker": [
+        564,
+        183
+      ],
+      "bbox": [
+        186,
+        9,
+        729,
+        378
+      ],
+      "neighbors": [
+        "britain",
+        "central",
+        "east"
+      ],
+      "submap": "submap_nordic",
+      "highlight": "highlight_nordic.png",
+      "landmarks": []
+    },
+    {
+      "id": "central",
+      "name": "Mitteleuropa",
+      "type": "Ausbruchsherd",
+      "danger": 5,
+      "description": "Hier begann die Seuche. Paris und Berlin sind gefallen, die Autobahnen sind Friedhöfe. Die beste Beute – und die größten Horden.",
+      "countries": [
+        "France",
+        "Germany",
+        "Netherlands",
+        "Belgium",
+        "Luxembourg",
+        "Switzerland",
+        "Austria",
+        "Italy",
+        "Czechia"
+      ],
+      "mask_color": "#ffff00",
+      "marker": [
+        480,
+        477
+      ],
+      "bbox": [
+        267,
+        372,
+        621,
+        783
+      ],
+      "neighbors": [
+        "britain",
+        "east",
+        "iberia",
+        "nordic"
+      ],
+      "submap": "submap_central",
+      "highlight": "highlight_central.png",
+      "landmarks": [
+        "eiffel",
+        "arc",
+        "brandenburg",
+        "neuschwanstein",
+        "colosseum",
+        "pisa",
+        "atomium"
+      ]
+    },
+    {
+      "id": "east",
+      "name": "Osteuropa & Balkan",
+      "type": "Militärzone",
+      "danger": 4,
+      "description": "Hinter der Mauer an der Ostgrenze halten Militärs die Stellung. Sperrzonen, Bunker und Panzer – wer hier rein will, braucht einen Plan.",
+      "countries": [
+        "Poland",
+        "Lithuania",
+        "Latvia",
+        "Estonia",
+        "Belarus",
+        "Ukraine",
+        "Russia",
+        "Moldova",
+        "Romania",
+        "Bulgaria",
+        "Greece",
+        "Albania",
+        "Croatia",
+        "Slovenia",
+        "Bosnia and Herz.",
+        "Serbia",
+        "Montenegro",
+        "North Macedonia",
+        "Kosovo",
+        "Hungary",
+        "Slovakia"
+      ],
+      "mask_color": "#ff00ff",
+      "marker": [
+        744,
+        402
+      ],
+      "bbox": [
+        537,
+        0,
+        1200,
+        822
+      ],
+      "neighbors": [
+        "central",
+        "nordic"
+      ],
+      "submap": "submap_east",
+      "highlight": "highlight_east.png",
+      "landmarks": [
+        "acropolis",
+        "st_basil"
+      ]
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "big_ben",
+      "name": "Big Ben",
+      "region": "britain",
+      "position": [
+        321,
+        444
+      ]
+    },
+    {
+      "id": "tower_bridge",
+      "name": "Tower Bridge",
+      "region": "britain",
+      "position": [
+        360,
+        450
+      ]
+    },
+    {
+      "id": "eiffel",
+      "name": "Eiffelturm",
+      "region": "central",
+      "position": [
+        351,
+        513
+      ]
+    },
+    {
+      "id": "arc",
+      "name": "Arc de Triomphe",
+      "region": "central",
+      "position": [
+        390,
+        504
+      ]
+    },
+    {
+      "id": "brandenburg",
+      "name": "Brandenburger Tor",
+      "region": "central",
+      "position": [
+        537,
+        426
+      ]
+    },
+    {
+      "id": "neuschwanstein",
+      "name": "Schloss Neuschwanstein",
+      "region": "central",
+      "position": [
+        495,
+        531
+      ]
+    },
+    {
+      "id": "colosseum",
+      "name": "Kolosseum",
+      "region": "central",
+      "position": [
+        522,
+        663
+      ]
+    },
+    {
+      "id": "pisa",
+      "name": "Schiefer Turm von Pisa",
+      "region": "central",
+      "position": [
+        483,
+        624
+      ]
+    },
+    {
+      "id": "sagrada",
+      "name": "Sagrada Família",
+      "region": "iberia",
+      "position": [
+        336,
+        666
+      ]
+    },
+    {
+      "id": "atomium",
+      "name": "Atomium",
+      "region": "central",
+      "position": [
+        408,
+        462
+      ]
+    },
+    {
+      "id": "acropolis",
+      "name": "Akropolis",
+      "region": "east",
+      "position": [
+        699,
+        747
+      ]
+    },
+    {
+      "id": "st_basil",
+      "name": "Basilius-Kathedrale",
+      "region": "east",
+      "position": [
+        843,
+        354
+      ]
+    }
+  ]
+}
